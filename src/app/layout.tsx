@@ -13,8 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "WorkBot",
+  title: { default: "WorkBot", template: "%s | WorkBot" },
   description: "Enterprise workflow platform.",
+  applicationName: "WorkBot",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
