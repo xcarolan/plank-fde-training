@@ -15,5 +15,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
 WorkBot: The web app scaffolded from the template, and its first small features (a landing page, a settings page and a health endpoint) shipped through the pull request loop
 Server Components by default, and one module that reads process.env. A Server Component renders on the server and sends no JavaScript to the browser.
