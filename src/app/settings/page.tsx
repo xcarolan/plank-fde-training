@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/card";
 import { config } from "@/lib/config";
 
-export const metadata: Metadata = { title: "Settings · WorkBot" };
+export const metadata: Metadata = { title: "Settings" };
 
 export default function SettingsPage() {
   return (
