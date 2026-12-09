@@ -1,4 +1,9 @@
 {
+  "enabledPlugins": {
+    "typescript-lsp@claude-plugins-official": true,
+    "feature-dev@anthropic-plugin-directory": true,
+    "pr-review-toolkit@anthropic-plugin-directory": true
+  },
   "hooks": {
     "PostToolUse": [
       {
