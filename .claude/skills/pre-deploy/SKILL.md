@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Pre-deploy check
 
+The commands below run this checkout's own `npm test` and `npm run typecheck`, so only use this skill on a branch you trust.
+
 Claude Code ran these four commands before you saw this file. Their output is below.
 
 ## 1. Typecheck (`npm run typecheck`, which runs `tsc --noEmit`)

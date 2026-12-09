@@ -49,7 +49,8 @@ export type PostResponse = z.infer<typeof postResponseSchema>;
 Export one function per method, named for the method (`export async function POST(request: Request)`).
 
 - Parse input with `schema.safeParse(...)`. For body methods, read `await request.json()` inside a `try`; a malformed body is also a 400.
-- On failure return `Response.json({ error: "Invalid request", issues: result.error.issues }, { status: 400 })`.
+- On failure return `Response.json({ error: "Invalid request", issues }, { status: 400 })`, where `issues` is trimmed to what the caller needs: `result.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }))`. Never return the raw Zod issues, which can echo the submitted input.
+- Routes are public unless told otherwise. WorkBot has no authentication yet, so if the user says the route needs auth, stop and ask how it should be checked instead of inventing a scheme. Mention in your report that the new route is unauthenticated.
 - On success return `Response.json(...)` with a body that satisfies the matching response schema (use `satisfies <Method>Response`).
 - Import schemas from `@/app/api/<name>/types`. Use the `@/` alias, never deep relative paths.
 - Do not read `process.env`. Settings come from `@/lib/config`.
