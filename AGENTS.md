@@ -16,5 +16,43 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
-WorkBot: The web app scaffolded from the template, and its first small features (a landing page, a settings page and a health endpoint) shipped through the pull request loop
-Server Components by default, and one module that reads process.env. A Server Component renders on the server and sends no JavaScript to the browser.
+# WorkBot
+
+WorkBot is a Next.js (App Router) web app, scaffolded from the course template and built up in small features through the pull request loop. It has a landing page, a settings page and a health endpoint (`/api/health`). Styling is Tailwind CSS with shadcn-style components in `src/components/ui`.
+
+## Commands
+
+- `npm run dev`: start the dev server
+- `npm run build`: production build
+- `npm run start`: serve the production build
+- `npm run lint`: ESLint
+- `npm run format:check`: Prettier check (fix with `npx prettier --write .`)
+- `npm run typecheck`: `next typegen` then `tsc --noEmit`
+- `npm run check`: lint, format, typecheck and build. Run it before every PR; CI runs the same.
+
+## Conventions
+
+Every change must follow these.
+
+**Where files go**
+
+- Routes, layouts and route handlers: `src/app/` (App Router only)
+- Shared components: `src/components/`; generic UI primitives: `src/components/ui/`
+- Helpers and config: `src/lib/`
+- Import with the `@/` alias (`@/lib/config`), not deep relative paths.
+
+**Server Components by default**
+
+- A Server Component renders on the server and sends no JavaScript to the browser. Write every component as one.
+- Add `"use client"` only when a component needs state, effects, event handlers or browser APIs. Put it on the smallest leaf component, never a whole page or layout.
+
+**One module reads `process.env`**
+
+- `src/lib/config.ts` is the only file that touches `process.env`. Everything else imports from `@/lib/config`.
+- Add new settings there, with a default where one makes sense. Never read `process.env` anywhere else.
+- Never expose secrets to client components.
+
+**Workflow**
+
+- Small commits with honest messages; one feature per branch and PR.
+- Keep `npm run check` green.
