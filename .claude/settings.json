@@ -3,5 +3,18 @@
     "typescript-lsp@claude-plugins-official": true,
     "feature-dev@anthropic-plugin-directory": true,
     "pr-review-toolkit@anthropic-plugin-directory": true
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // empty' | xargs -r -d '\\n' npx prettier --write --ignore-unknown --log-level warn"
+          }
+        ]
+      }
+    ]
   }
 }

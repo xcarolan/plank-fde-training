@@ -1,16 +1,19 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { SiteHeader } from "@/components/site-header";
 
 describe("SiteHeader", () => {
-  const markup = renderToStaticMarkup(<SiteHeader />);
+  let markup: string;
 
-  it("shows the product name", () => {
-    expect(markup).toContain("WorkBot");
+  beforeAll(() => {
+    markup = renderToStaticMarkup(<SiteHeader />);
   });
 
-  it("links to home and settings", () => {
-    expect(markup).toContain('href="/"');
-    expect(markup).toContain('href="/settings"');
+  it("links the product name to home", () => {
+    expect(markup).toMatch(/<a [^>]*href="\/"[^>]*>WorkBot<\/a>/);
+  });
+
+  it("links to settings", () => {
+    expect(markup).toMatch(/<a [^>]*href="\/settings"[^>]*>Settings<\/a>/);
   });
 });

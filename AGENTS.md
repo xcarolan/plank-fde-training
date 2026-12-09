@@ -28,7 +28,14 @@ WorkBot is a Next.js (App Router) web app, scaffolded from the course template a
 - `npm run lint`: ESLint
 - `npm run format:check`: Prettier check (fix with `npx prettier --write .`)
 - `npm run typecheck`: `next typegen` then `tsc --noEmit`
-- `npm run check`: lint, format, typecheck and build. Run it before every PR; CI runs the same.
+- `npm test`: run the Vitest tests once (`vitest run`)
+- `npm run check`: lint, format, typecheck, test and build. Run it before every PR; CI runs the same.
+
+## Project tooling
+
+- Skills (type to run): `/component <Name>`, `/api-route <name> [methods]`, `/pre-deploy`, `/pr-review [pr-number]`.
+- Reviewer agents used by `/pr-review`: `bug-hunter`, `performance-reviewer`, `security-reviewer` (`.claude/agents/`).
+- Hook: `.claude/settings.json` runs Prettier on every file Claude edits or writes (PostToolUse on `Edit|Write`).
 
 ## Conventions
 
