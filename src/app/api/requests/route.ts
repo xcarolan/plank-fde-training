@@ -22,6 +22,20 @@ export async function GET(request: Request) {
 
 // POST /api/requests: creates a request from a JSON body.
 export async function POST(request: Request) {
+  // Only JSON: a cross-site form can't send this type without a CORS preflight.
+  const type = request.headers.get("content-type") ?? "";
+  if (type.split(";")[0].trim().toLowerCase() !== "application/json") {
+    return Response.json(
+      {
+        error: "Unsupported media type",
+        issues: [
+          { path: "", message: "Content-Type must be application/json" },
+        ],
+      },
+      { status: 415 },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();

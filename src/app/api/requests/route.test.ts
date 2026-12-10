@@ -7,7 +7,7 @@ import {
 } from "@/app/api/requests/types";
 
 const errorResponseSchema = z.strictObject({
-  error: z.literal("Invalid request"),
+  error: z.enum(["Invalid request", "Unsupported media type"]),
   issues: z
     .array(z.strictObject({ path: z.string(), message: z.string() }))
     .min(1),
@@ -15,11 +15,11 @@ const errorResponseSchema = z.strictObject({
 
 const url = "http://localhost/api/requests";
 
-function post(body: unknown) {
+function post(body: unknown, contentType = "application/json") {
   return POST(
     new Request(url, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": contentType },
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
   );
@@ -64,6 +64,26 @@ describe("POST /api/requests", () => {
     expect(JSON.stringify(body)).not.toContain("Marketing");
   });
 
+  it.each(["text/plain", "application/x-www-form-urlencoded", ""])(
+    "rejects Content-Type %j with status 415 and stores nothing",
+    async (contentType) => {
+      const response = await post(valid, contentType);
+      expect(response.status).toBe(415);
+      const body = errorResponseSchema.parse(await response.json());
+      expect(body.error).toBe("Unsupported media type");
+      const list = getResponseSchema.parse(
+        await (await GET(new Request(url))).json(),
+      );
+      expect(list.requests).toEqual([]);
+    },
+  );
+
+  it("accepts a JSON Content-Type with a charset", async () => {
+    const response = await post(valid, "application/json; charset=utf-8");
+    expect(response.status).toBe(201);
+    postResponseSchema.parse(await response.json());
+  });
+
   it("rejects a body that is not JSON", async () => {
     const response = await post("{not json");
     expect(response.status).toBe(400);
@@ -90,7 +110,19 @@ describe("GET /api/requests", () => {
     expect(body.requests.map((r) => r.title)).toEqual(["C", "B"]);
   });
 
-  it.each(["0", "101", "2.5", "abc"])(
+  it("returns 50 requests when no limit is given", async () => {
+    for (let i = 1; i <= 51; i++) await post({ ...valid, title: `R${i}` });
+
+    for (const query of ["", "?limit=", "?limit=%20"]) {
+      const response = await GET(new Request(`${url}${query}`));
+      expect(response.status).toBe(200);
+      const body = getResponseSchema.parse(await response.json());
+      expect(body.requests).toHaveLength(50);
+      expect(body.requests[0].title).toBe("R51");
+    }
+  });
+
+  it.each(["0", "101", "2.5", "abc", "0x10", "1e1", "-1", " 5"])(
     "rejects limit=%s with status 400",
     async (limit) => {
       const response = await GET(new Request(`${url}?limit=${limit}`));

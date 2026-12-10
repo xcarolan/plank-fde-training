@@ -20,12 +20,22 @@ export const requestResponseSchema = z.strictObject({
 });
 
 export const getRequestSchema = z.object({
-  limit: z.coerce
-    .number()
-    .int("limit must be a whole number")
-    .min(1, "limit must be at least 1")
-    .max(100, "limit must be at most 100")
-    .default(50),
+  // Digits only, so "0x10" or "1e1" aren't read as numbers; an empty
+  // ?limit= counts as missing and gets the default.
+  limit: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z
+      .string()
+      .regex(/^\d+$/, "limit must be a whole number")
+      .transform(Number)
+      .pipe(
+        z
+          .number()
+          .min(1, "limit must be at least 1")
+          .max(100, "limit must be at most 100"),
+      )
+      .default(50),
+  ),
 });
 export const getResponseSchema = z.strictObject({
   requests: z.array(requestResponseSchema),
