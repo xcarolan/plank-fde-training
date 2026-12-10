@@ -78,6 +78,12 @@ export function listRequests({
   return structuredClone(limit === undefined ? all : all.slice(0, limit));
 }
 
+/** The request with this id, or undefined if there is none. Returns a copy. */
+export function getRequest(id: string): WorkRequest | undefined {
+  const request = requests().find((r) => r.id === id);
+  return request && structuredClone(request);
+}
+
 /** How many requests have each status, including statuses with none. */
 export function countRequestsByStatus(): Record<Status, number> {
   const counts = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<
