@@ -75,14 +75,27 @@ export function createRequest(input: unknown): WorkRequest {
 }
 
 /**
- * Requests, newest first; at most `limit` of them when it is given. Returns
- * copies, so callers cannot change the store, and copies only what it returns.
+ * Requests, newest first, optionally only those for one team and/or with one
+ * status, and at most `limit` of them when it is given. Returns copies, so
+ * callers cannot change the store, and copies only what it returns.
  */
 export function listRequests({
   limit,
-}: { limit?: number } = {}): WorkRequest[] {
-  const all = requests();
-  return structuredClone(limit === undefined ? all : all.slice(0, limit));
+  team,
+  status,
+}: {
+  limit?: number;
+  team?: WorkRequest["team"];
+  status?: Status;
+} = {}): WorkRequest[] {
+  const matching = requests().filter(
+    (r) =>
+      (team === undefined || r.team === team) &&
+      (status === undefined || r.status === status),
+  );
+  return structuredClone(
+    limit === undefined ? matching : matching.slice(0, limit),
+  );
 }
 
 /** The request with this id, or undefined if there is none. Returns a copy. */
