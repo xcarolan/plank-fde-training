@@ -112,5 +112,6 @@ describe("changeStatus", () => {
     newRequest();
     await changeStatus(undefined, "Done");
     expect(listRequests()[0].status).toBe("Open");
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });
