@@ -13,4 +13,6 @@ export const config = {
   posthogPersonalKey: process.env.POSTHOG_PERSONAL_API_KEY || "",
   posthogProjectId: process.env.POSTHOG_PROJECT_ID || "",
   posthogApiHost: process.env.POSTHOG_API_HOST || "https://us.posthog.com",
+  // True under `next dev`, where content files can change while the server runs.
+  dev: process.env.NODE_ENV === "development",
 };

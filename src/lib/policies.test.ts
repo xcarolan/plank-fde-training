@@ -34,7 +34,7 @@ describe("the policies in content/policies", () => {
     const slugs = new Set(policies.map((p) => p.slug));
     for (const policy of policies) {
       for (const [, slug] of policy.body.matchAll(
-        /\]\(\/policies\/([^)]+)\)/g,
+        /\]\(\/policies\/([a-z0-9-]+)/g,
       )) {
         expect(slugs, `${policy.slug} links to ${slug}`).toContain(slug);
       }
@@ -77,6 +77,12 @@ describe("parsePolicy", () => {
     expect(() => parsePolicy("expenses", source(frontMatter))).toThrow(
       /Policy "expenses": invalid front matter/,
     );
+  });
+
+  it("rejects JavaScript front matter without running it", () => {
+    const js = `---js\n{ title: (globalThis.ran = true, "Expenses") }\n---\n\nBody.\n`;
+    expect(() => parsePolicy("expenses", js)).toThrow(/only YAML/);
+    expect((globalThis as { ran?: boolean }).ran).toBeUndefined();
   });
 
   it("rejects an empty body", () => {

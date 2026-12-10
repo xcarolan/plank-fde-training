@@ -20,7 +20,8 @@ const components: Components = {
   ),
   a: ({ href = "", children }) =>
     // Links between policies stay in the app; anything else opens normally.
-    href.startsWith("/") ? (
+    // `//host/path` is another site, so it is not an in-app link.
+    href.startsWith("/") && !href.startsWith("//") ? (
       <Link href={href} className="underline underline-offset-4">
         {children}
       </Link>

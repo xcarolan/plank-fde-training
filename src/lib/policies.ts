@@ -2,8 +2,16 @@ import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 import { z } from "zod";
+import { config } from "@/lib/config";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// gray-matter runs `---js` front matter as code by default. Policies are
+// content, so only YAML is allowed.
+const noCode = () => {
+  throw new Error("only YAML front matter is allowed");
+};
+const YAML_ONLY = { js: noCode, javascript: noCode };
 
 // Strict, so a misspelt front matter key fails loudly instead of being dropped.
 export const policyFrontMatterSchema = z.strictObject({
@@ -25,7 +33,7 @@ export function parsePolicy(slug: string, source: string): Policy {
   if (!SLUG.test(slug)) {
     throw new Error(`Policy "${slug}": file name must be a kebab-case slug`);
   }
-  const { data, content } = matter(source);
+  const { data, content } = matter(source, { engines: YAML_ONLY });
   const result = policyFrontMatterSchema.safeParse(data);
   if (!result.success) {
     throw new Error(
@@ -57,11 +65,13 @@ export function readPolicies(): Policy[] {
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
-// The files only change with a deploy, so read them once per server.
+// In production the files only change with a deploy, so read them once per
+// server. Under `next dev`, read them each time so edits show straight away.
 let cached: Policy[] | undefined;
 
 /** Every policy, sorted by title. */
 export function listPolicies(): Policy[] {
+  if (config.dev) return readPolicies();
   cached ??= readPolicies();
   return cached;
 }

@@ -8,7 +8,7 @@ describe("PolicyMarkdown", () => {
       {[
         "## Booking",
         "",
-        "See the [travel policy](/policies/travel) and [the law](https://example.com).",
+        "See the [travel policy](/policies/travel) and [the law](https://example.com) and [elsewhere](//example.org/x).",
         "",
         "- one",
         "- **two**",
@@ -30,6 +30,12 @@ describe("PolicyMarkdown", () => {
     );
     expect(markup).toMatch(
       /<a [^>]*href="https:\/\/example.com"[^>]*>the law<\/a>/,
+    );
+  });
+
+  it("treats //host links as other sites, not app links", () => {
+    expect(markup).toMatch(
+      /<a href="\/\/example.org\/x" class="[^"]*">elsewhere<\/a>/,
     );
   });
 
