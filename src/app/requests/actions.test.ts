@@ -25,9 +25,25 @@ describe("submitRequest", () => {
     expect(state.values).toEqual({
       title: "  ",
       details: "Some detail",
-      team: "Marketing",
+      team: undefined,
+      priority: undefined,
     });
     expect(listRequests()).toEqual([]);
+  });
+
+  it("echoes values back no longer than the schema allows", async () => {
+    const state = await submitRequest(
+      {},
+      form({
+        title: "x".repeat(5000),
+        details: "y".repeat(50_000),
+        team: "Support",
+        priority: "High",
+      }),
+    );
+    expect(state.values?.title).toHaveLength(120);
+    expect(state.values?.details).toHaveLength(2000);
+    expect(state.values).toMatchObject({ team: "Support", priority: "High" });
   });
 
   it("stores the request and redirects to the list when input is valid", async () => {
@@ -42,7 +58,7 @@ describe("submitRequest", () => {
         }),
       ),
     ).rejects.toMatchObject({
-      digest: expect.stringContaining("/requests"),
+      digest: expect.stringMatching(/;\/requests;/),
     });
     expect(listRequests()).toMatchObject([
       {
