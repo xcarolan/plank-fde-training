@@ -29,8 +29,15 @@ describe("RequestsTable", () => {
   it("renders a row per request, in the order given", () => {
     expect(markup.match(/<tr/g)).toHaveLength(3);
     expect(markup.indexOf("Refund for order 4411")).toBeLessThan(
-      markup.indexOf(">B<"),
+      markup.indexOf(">B</a>"),
     );
+  });
+
+  it("links each title to its detail page", () => {
+    expect(markup).toMatch(
+      /<a [^>]*href="\/requests\/Refund%20for%20order%204411"[^>]*>Refund for order 4411<\/a>/,
+    );
+    expect(markup).toMatch(/<a [^>]*href="\/requests\/B"[^>]*>B<\/a>/);
   });
 
   it("shows team, and priority and status as badges", () => {
