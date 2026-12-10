@@ -5,21 +5,29 @@ export const TEAMS = ["Operations", "Support", "Finance"] as const;
 export const PRIORITIES = ["Low", "Normal", "High"] as const;
 export const STATUSES = ["Open", "In Progress", "Done"] as const;
 
+// Forms send "" for an unchosen select and FormData.get gives null for a
+// missing field; treat both as "not given" so the defaults apply.
+function blankAsMissing<T extends z.ZodType>(schema: T) {
+  return z.preprocess((v) => (v === "" || v === null ? undefined : v), schema);
+}
+
 export const requestSchema = z.object({
   title: z
     .string()
     .trim()
     .min(1, "Enter a title")
     .max(120, "Keep the title under 120 characters"),
-  details: z
-    .string()
-    .trim()
-    .max(2000, "Keep the details under 2000 characters")
-    .default(""),
+  details: blankAsMissing(
+    z
+      .string()
+      .trim()
+      .max(2000, "Keep the details under 2000 characters")
+      .default(""),
+  ),
   team: z.enum(TEAMS, { error: "Choose a team" }),
-  priority: z
-    .enum(PRIORITIES, { error: "Choose a priority" })
-    .default("Normal"),
+  priority: blankAsMissing(
+    z.enum(PRIORITIES, { error: "Choose a priority" }).default("Normal"),
+  ),
 });
 
 /** A validated request, after trimming and defaults. */
@@ -53,10 +61,10 @@ export function createRequest(input: unknown): WorkRequest {
     createdAt: new Date(),
   };
   requests().unshift(request);
-  return request;
+  return structuredClone(request);
 }
 
-/** All requests, newest first. */
+/** All requests, newest first. Returns copies, so callers cannot change the store. */
 export function listRequests(): WorkRequest[] {
-  return [...requests()];
+  return structuredClone(requests());
 }
