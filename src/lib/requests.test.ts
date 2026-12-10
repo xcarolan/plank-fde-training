@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ZodError } from "zod";
+import { createRequest, listRequests, requestSchema } from "@/lib/requests";
+
+const valid = {
+  title: "Badge printer out of labels",
+  details: "The printer at reception has run out.",
+  team: "Operations",
+  priority: "High",
+};
+
+beforeEach(() => {
+  // Start each test with an empty in-memory list.
+  delete (globalThis as { __workbotRequests?: unknown }).__workbotRequests;
+});
+
+describe("requestSchema", () => {
+  it("trims the title and details", () => {
+    const parsed = requestSchema.parse({
+      ...valid,
+      title: "  Refund for order 4411  ",
+      details: "\n  Customer was charged twice. \t",
+    });
+    expect(parsed.title).toBe("Refund for order 4411");
+    expect(parsed.details).toBe("Customer was charged twice.");
+  });
+
+  it("defaults priority to Normal and details to empty", () => {
+    const parsed = requestSchema.parse({
+      title: "Guest wifi",
+      team: "Support",
+    });
+    expect(parsed.priority).toBe("Normal");
+    expect(parsed.details).toBe("");
+  });
+
+  it("treats blank and null priority and details as missing", () => {
+    for (const blank of ["", null]) {
+      const parsed = requestSchema.parse({
+        title: "Guest wifi",
+        team: "Support",
+        priority: blank,
+        details: blank,
+      });
+      expect(parsed.priority).toBe("Normal");
+      expect(parsed.details).toBe("");
+    }
+  });
+
+  it("rejects a title that is only whitespace", () => {
+    const result = requestSchema.safeParse({ ...valid, title: "   " });
+    expect(result.success).toBe(false);
+    expect(result.error?.flatten().fieldErrors.title).toEqual([
+      "Enter a title",
+    ]);
+  });
+
+  it("rejects an unknown team and priority", () => {
+    const result = requestSchema.safeParse({
+      ...valid,
+      team: "Marketing",
+      priority: "Urgent",
+    });
+    expect(result.error?.flatten().fieldErrors).toMatchObject({
+      team: ["Choose a team"],
+      priority: ["Choose a priority"],
+    });
+  });
+
+  it("rejects a missing team", () => {
+    const result = requestSchema.safeParse({ ...valid, team: undefined });
+    expect(result.error?.flatten().fieldErrors.team).toEqual(["Choose a team"]);
+  });
+});
+
+describe("createRequest", () => {
+  it("stores a trimmed, Open request with an id and timestamp", () => {
+    const request = createRequest({ ...valid, title: "  Badge printer  " });
+    expect(request).toMatchObject({
+      title: "Badge printer",
+      team: "Operations",
+      priority: "High",
+      status: "Open",
+    });
+    expect(request.id).toEqual(expect.any(String));
+    expect(request.createdAt).toBeInstanceOf(Date);
+    expect(listRequests()).toEqual([request]);
+  });
+
+  it("throws on invalid input and stores nothing", () => {
+    expect(() => createRequest({ ...valid, title: "" })).toThrow(ZodError);
+    expect(listRequests()).toEqual([]);
+  });
+});
+
+describe("listRequests", () => {
+  it("returns requests newest first", () => {
+    const first = createRequest({ ...valid, title: "First" });
+    const second = createRequest({ ...valid, title: "Second" });
+    expect(listRequests().map((r) => r.id)).toEqual([second.id, first.id]);
+  });
+
+  it("returns a copy that callers cannot use to change the list", () => {
+    createRequest(valid);
+    listRequests().pop();
+    expect(listRequests()).toHaveLength(1);
+  });
+
+  it("returns request copies that callers cannot use to change the store", () => {
+    const created = createRequest(valid);
+    created.status = "Done";
+    const listed = listRequests()[0];
+    listed.title = "Changed";
+    listed.createdAt.setFullYear(2000);
+    expect(listRequests()[0]).toMatchObject({
+      status: "Open",
+      title: valid.title,
+    });
+    expect(listRequests()[0].createdAt.getFullYear()).not.toBe(2000);
+  });
+
+  it("shares one list across module instances via globalThis", async () => {
+    createRequest(valid);
+    vi.resetModules();
+    const fresh = await import("@/lib/requests");
+    expect(fresh.listRequests()).toHaveLength(1);
+  });
+});
