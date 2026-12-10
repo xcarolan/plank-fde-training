@@ -5,6 +5,9 @@ export const TEAMS = ["Operations", "Support", "Finance"] as const;
 export const PRIORITIES = ["Low", "Normal", "High"] as const;
 export const STATUSES = ["Open", "In Progress", "Done"] as const;
 
+export const TITLE_MAX = 120;
+export const DETAILS_MAX = 2000;
+
 // Forms send "" for an unchosen select and FormData.get gives null for a
 // missing field; treat both as "not given" so the defaults apply.
 function blankAsMissing<T extends z.ZodType>(schema: T) {
@@ -16,12 +19,12 @@ export const requestSchema = z.object({
     .string()
     .trim()
     .min(1, "Enter a title")
-    .max(120, "Keep the title under 120 characters"),
+    .max(TITLE_MAX, `Keep the title under ${TITLE_MAX} characters`),
   details: blankAsMissing(
     z
       .string()
       .trim()
-      .max(2000, "Keep the details under 2000 characters")
+      .max(DETAILS_MAX, `Keep the details under ${DETAILS_MAX} characters`)
       .default(""),
   ),
   team: z.enum(TEAMS, { error: "Choose a team" }),
