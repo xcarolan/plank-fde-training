@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
-import { createRequest, listRequests, requestSchema } from "@/lib/requests";
+import {
+  countRequestsByStatus,
+  createRequest,
+  listRequests,
+  requestSchema,
+  type WorkRequest,
+} from "@/lib/requests";
 
 const valid = {
   title: "Badge printer out of labels",
@@ -136,5 +142,31 @@ describe("listRequests", () => {
     vi.resetModules();
     const fresh = await import("@/lib/requests");
     expect(fresh.listRequests()).toHaveLength(1);
+  });
+});
+
+describe("countRequestsByStatus", () => {
+  it("counts zero for every status when there are no requests", () => {
+    expect(countRequestsByStatus()).toEqual({
+      Open: 0,
+      "In Progress": 0,
+      Done: 0,
+    });
+  });
+
+  it("counts each status", () => {
+    for (const title of ["A", "B", "C", "D"])
+      createRequest({ ...valid, title });
+    // Nothing changes status yet, so set two directly in the store.
+    const stored = (globalThis as { __workbotRequests?: WorkRequest[] })
+      .__workbotRequests!;
+    stored[0].status = "In Progress";
+    stored[1].status = "Done";
+
+    expect(countRequestsByStatus()).toEqual({
+      Open: 2,
+      "In Progress": 1,
+      Done: 1,
+    });
   });
 });

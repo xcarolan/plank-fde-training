@@ -2,17 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { PriorityBadge, StatusBadge } from "@/components/request-badges";
+import { RequestsTable } from "@/components/requests-table";
 import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { listRequests } from "@/lib/requests";
 
 export const metadata: Metadata = { title: "Requests" };
@@ -34,14 +26,14 @@ export default function RequestsPage() {
         <Suspense
           fallback={<p className="text-sm text-muted-foreground">Loading…</p>}
         >
-          <RequestsTable />
+          <RequestsList />
         </Suspense>
       </main>
     </>
   );
 }
 
-async function RequestsTable() {
+async function RequestsList() {
   // The list lives in server memory, so read it per request, not at build time.
   await connection();
   // Ask for one extra to learn whether there are more than a page's worth.
@@ -68,30 +60,7 @@ async function RequestsTable() {
 
   return (
     <>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Request</TableHead>
-            <TableHead>Team</TableHead>
-            <TableHead>Priority</TableHead>
-            <TableHead>Status</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {requests.map((request) => (
-            <TableRow key={request.id}>
-              <TableCell className="font-medium">{request.title}</TableCell>
-              <TableCell>{request.team}</TableCell>
-              <TableCell>
-                <PriorityBadge priority={request.priority} />
-              </TableCell>
-              <TableCell>
-                <StatusBadge status={request.status} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <RequestsTable requests={requests} />
       {hasMore && (
         <p className="mt-4 text-sm text-muted-foreground">
           Showing the {PAGE_SIZE} newest requests.
