@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
@@ -40,6 +41,7 @@ export async function submitRequest(
   }
 
   createRequest(result.data);
+  revalidatePath("/requests");
   redirect("/requests");
 }
 

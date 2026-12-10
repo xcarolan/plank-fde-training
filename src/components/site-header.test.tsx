@@ -13,6 +13,10 @@ describe("SiteHeader", () => {
     expect(markup).toMatch(/<a [^>]*href="\/"[^>]*>WorkBot<\/a>/);
   });
 
+  it("links to the requests list", () => {
+    expect(markup).toMatch(/<a [^>]*href="\/requests"[^>]*>Requests<\/a>/);
+  });
+
   it("links to settings", () => {
     expect(markup).toMatch(/<a [^>]*href="\/settings"[^>]*>Settings<\/a>/);
   });
