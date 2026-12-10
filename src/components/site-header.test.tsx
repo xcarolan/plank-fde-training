@@ -17,7 +17,7 @@ describe("SiteHeader", () => {
     expect(markup).toMatch(/<a [^>]*href="\/requests"[^>]*>Requests<\/a>/);
   });
 
-  it("links to settings", () => {
-    expect(markup).toMatch(/<a [^>]*href="\/settings"[^>]*>Settings<\/a>/);
+  it("links to admin", () => {
+    expect(markup).toMatch(/<a [^>]*href="\/admin"[^>]*>Admin<\/a>/);
   });
 });
