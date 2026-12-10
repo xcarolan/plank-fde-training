@@ -77,3 +77,13 @@ export function listRequests({
   const all = requests();
   return structuredClone(limit === undefined ? all : all.slice(0, limit));
 }
+
+/** How many requests have each status, including statuses with none. */
+export function countRequestsByStatus(): Record<Status, number> {
+  const counts = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<
+    Status,
+    number
+  >;
+  for (const request of requests()) counts[request.status]++;
+  return counts;
+}
