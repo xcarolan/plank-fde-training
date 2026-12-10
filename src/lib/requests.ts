@@ -81,14 +81,15 @@ export function listRequests({
   team?: WorkRequest["team"];
   status?: Status;
 } = {}): WorkRequest[] {
-  const matching = requests().filter(
-    (r) =>
-      (team === undefined || r.team === team) &&
-      (status === undefined || r.status === status),
-  );
-  return structuredClone(
-    limit === undefined ? matching : matching.slice(0, limit),
-  );
+  // Stop at the limit, so the cost follows the page size, not the store size.
+  const matching: WorkRequest[] = [];
+  for (const r of requests()) {
+    if (limit !== undefined && matching.length >= limit) break;
+    if (team !== undefined && r.team !== team) continue;
+    if (status !== undefined && r.status !== status) continue;
+    matching.push(r);
+  }
+  return structuredClone(matching);
 }
 
 /** How many requests have each status, including statuses with none. */
