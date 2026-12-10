@@ -17,6 +17,9 @@ import { listRequests } from "@/lib/requests";
 
 export const metadata: Metadata = { title: "Requests" };
 
+// The list shows this many of the newest requests.
+const PAGE_SIZE = 50;
+
 export default function RequestsPage() {
   return (
     <>
@@ -41,7 +44,10 @@ export default function RequestsPage() {
 async function RequestsTable() {
   // The list lives in server memory, so read it per request, not at build time.
   await connection();
-  const requests = listRequests();
+  // Ask for one extra to learn whether there are more than a page's worth.
+  const newest = listRequests({ limit: PAGE_SIZE + 1 });
+  const requests = newest.slice(0, PAGE_SIZE);
+  const hasMore = newest.length > PAGE_SIZE;
 
   if (requests.length === 0) {
     return (
@@ -61,29 +67,36 @@ async function RequestsTable() {
   }
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Request</TableHead>
-          <TableHead>Team</TableHead>
-          <TableHead>Priority</TableHead>
-          <TableHead>Status</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {requests.map((request) => (
-          <TableRow key={request.id}>
-            <TableCell className="font-medium">{request.title}</TableCell>
-            <TableCell>{request.team}</TableCell>
-            <TableCell>
-              <PriorityBadge priority={request.priority} />
-            </TableCell>
-            <TableCell>
-              <StatusBadge status={request.status} />
-            </TableCell>
+    <>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Request</TableHead>
+            <TableHead>Team</TableHead>
+            <TableHead>Priority</TableHead>
+            <TableHead>Status</TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {requests.map((request) => (
+            <TableRow key={request.id}>
+              <TableCell className="font-medium">{request.title}</TableCell>
+              <TableCell>{request.team}</TableCell>
+              <TableCell>
+                <PriorityBadge priority={request.priority} />
+              </TableCell>
+              <TableCell>
+                <StatusBadge status={request.status} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {hasMore && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          Showing the {PAGE_SIZE} newest requests.
+        </p>
+      )}
+    </>
   );
 }

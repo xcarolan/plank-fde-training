@@ -100,6 +100,18 @@ describe("listRequests", () => {
     expect(listRequests().map((r) => r.id)).toEqual([second.id, first.id]);
   });
 
+  it("returns at most `limit` requests, newest first", () => {
+    const ids = ["A", "B", "C"].map(
+      (title) => createRequest({ ...valid, title }).id,
+    );
+    expect(listRequests({ limit: 2 }).map((r) => r.id)).toEqual([
+      ids[2],
+      ids[1],
+    ]);
+    expect(listRequests({ limit: 10 })).toHaveLength(3);
+    expect(listRequests({ limit: 0 })).toEqual([]);
+  });
+
   it("returns a copy that callers cannot use to change the list", () => {
     createRequest(valid);
     listRequests().pop();

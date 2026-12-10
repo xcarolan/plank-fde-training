@@ -67,7 +67,13 @@ export function createRequest(input: unknown): WorkRequest {
   return structuredClone(request);
 }
 
-/** All requests, newest first. Returns copies, so callers cannot change the store. */
-export function listRequests(): WorkRequest[] {
-  return structuredClone(requests());
+/**
+ * Requests, newest first; at most `limit` of them when it is given. Returns
+ * copies, so callers cannot change the store, and copies only what it returns.
+ */
+export function listRequests({
+  limit,
+}: { limit?: number } = {}): WorkRequest[] {
+  const all = requests();
+  return structuredClone(limit === undefined ? all : all.slice(0, limit));
 }
