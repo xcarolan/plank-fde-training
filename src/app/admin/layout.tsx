@@ -3,8 +3,7 @@ import { SiteHeader } from "@/components/site-header";
 
 const navItems: AdminNavItem[] = [
   { href: "/admin", label: "Overview" },
-  // Points at the current settings page until it moves under /admin.
-  { href: "/settings", label: "Settings" },
+  { href: "/admin/settings", label: "Settings" },
 ];
 
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
