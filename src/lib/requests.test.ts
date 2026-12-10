@@ -170,3 +170,41 @@ describe("countRequestsByStatus", () => {
     });
   });
 });
+describe("listRequests filters", () => {
+  function seed() {
+    const a = createRequest({ ...valid, title: "A", team: "Support" });
+    const b = createRequest({ ...valid, title: "B", team: "Finance" });
+    const c = createRequest({ ...valid, title: "C", team: "Support" });
+    // No status-change function on this branch, so set it in the store.
+    const stored = (
+      globalThis as { __workbotRequests?: WorkRequest[] }
+    ).__workbotRequests?.find((r) => r.id === c.id);
+    if (stored) stored.status = "Done";
+    return { a, b, c };
+  }
+
+  const titles = (requests: WorkRequest[]) => requests.map((r) => r.title);
+
+  it("filters by team, newest first", () => {
+    seed();
+    expect(titles(listRequests({ team: "Support" }))).toEqual(["C", "A"]);
+  });
+
+  it("filters by status", () => {
+    seed();
+    expect(titles(listRequests({ status: "Open" }))).toEqual(["B", "A"]);
+  });
+
+  it("combines team and status", () => {
+    seed();
+    expect(titles(listRequests({ team: "Support", status: "Done" }))).toEqual([
+      "C",
+    ]);
+    expect(listRequests({ team: "Finance", status: "Done" })).toEqual([]);
+  });
+
+  it("applies the limit after filtering", () => {
+    seed();
+    expect(titles(listRequests({ team: "Support", limit: 1 }))).toEqual(["C"]);
+  });
+});
