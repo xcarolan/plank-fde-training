@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import {
   countRequestsByStatus,
   createRequest,
+  getRequest,
   listRequests,
   requestSchema,
   type WorkRequest,
@@ -168,5 +169,23 @@ describe("countRequestsByStatus", () => {
       "In Progress": 1,
       Done: 1,
     });
+  });
+});
+
+describe("getRequest", () => {
+  it("finds a request by id", () => {
+    const created = createRequest(valid);
+    expect(getRequest(created.id)).toEqual(created);
+  });
+
+  it("returns undefined for an unknown id", () => {
+    createRequest(valid);
+    expect(getRequest("does-not-exist")).toBeUndefined();
+  });
+
+  it("returns a copy, so callers cannot change the store", () => {
+    const created = createRequest(valid);
+    getRequest(created.id)!.title = "Changed";
+    expect(getRequest(created.id)!.title).toBe(valid.title);
   });
 });
