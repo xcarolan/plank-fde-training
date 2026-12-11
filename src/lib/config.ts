@@ -5,4 +5,6 @@ export const config = {
   // A postgres:// URL uses that server. Anything else is a PGlite data
   // directory, and unset means an in-memory database that starts empty.
   databaseUrl: process.env.DATABASE_URL || "memory://",
+  // True under `next dev`, where content files can change while the server runs.
+  dev: process.env.NODE_ENV === "development",
 };
