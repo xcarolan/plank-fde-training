@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { RequestForm } from "@/components/request-form";
 import { SiteHeader } from "@/components/site-header";
+import { Track } from "@/lib/analytics";
 import { PRIORITIES, TEAMS } from "@/lib/request-model";
 
 export const metadata: Metadata = { title: "New request" };
@@ -9,6 +10,7 @@ export default function NewRequestPage() {
   return (
     <>
       <SiteHeader />
+      <Track page="new_request" />
       <main className="mx-auto w-full max-w-xl flex-1 px-6 py-16">
         <h1 className="text-2xl font-semibold">New request</h1>
         <p className="mt-2 mb-8 text-sm text-muted-foreground">

@@ -19,6 +19,16 @@
       "env": {
         "DATABASE_URL": "${MCP_DATABASE_URL:-}"
       }
+    },
+    "workbot-posthog": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["--no-install", "tsx", "mcp/posthog.ts"],
+      "env": {
+        "POSTHOG_PERSONAL_API_KEY": "${MCP_POSTHOG_API_KEY:-}",
+        "POSTHOG_PROJECT_ID": "${MCP_POSTHOG_PROJECT_ID:-}",
+        "POSTHOG_API_HOST": "${MCP_POSTHOG_API_HOST:-https://us.posthog.com}"
+      }
     }
   }
 }

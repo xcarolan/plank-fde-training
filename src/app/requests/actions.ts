@@ -3,6 +3,7 @@
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { track } from "@/lib/analytics";
 import { createRequest, updateRequestStatus } from "@/lib/requests";
 import {
   DETAILS_MAX,
@@ -41,7 +42,12 @@ export async function submitRequest(
     };
   }
 
-  await createRequest(result.data);
+  const created = await createRequest(result.data);
+  await track("request_submitted", {
+    requestId: created.id,
+    team: created.team,
+    priority: created.priority,
+  });
   revalidatePath("/requests");
   redirect("/requests");
 }
@@ -73,6 +79,15 @@ export async function changeStatus(id: unknown, status: unknown) {
   const args = changeStatusArgs.safeParse([id, status]);
   // A stale page can offer a move that is no longer allowed; refreshing shows
   // the request as it is now either way.
-  if (args.success) await updateRequestStatus(...args.data);
+  if (args.success) {
+    const updated = await updateRequestStatus(...args.data);
+    if (updated) {
+      await track("request_status_changed", {
+        requestId: updated.id,
+        team: updated.team,
+        status: updated.status,
+      });
+    }
+  }
   refresh();
 }
