@@ -1,7 +1,7 @@
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { submitRequest } from "@/app/requests/actions";
-import { listRequests } from "@/lib/requests";
+import { changeStatus, submitRequest } from "@/app/requests/actions";
+import { createRequest, getRequest, listRequests } from "@/lib/requests";
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
@@ -9,11 +9,12 @@ function form(fields: Record<string, string>) {
   return data;
 }
 
-// revalidatePath needs a running Next.js request; record the call instead.
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// These need a running Next.js request; record the calls instead.
+vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(revalidatePath).mockClear();
+  vi.mocked(refresh).mockClear();
   delete (globalThis as { __workbotRequests?: unknown }).__workbotRequests;
 });
 
@@ -75,5 +76,42 @@ describe("submitRequest", () => {
         status: "Open",
       },
     ]);
+  });
+});
+
+describe("changeStatus", () => {
+  const newRequest = () =>
+    createRequest({ title: "Badge printer", team: "Operations" });
+
+  it("moves the request and refreshes the page", async () => {
+    const { id } = newRequest();
+    await changeStatus(id, "In Progress");
+    expect(getRequest(id)?.status).toBe("In Progress");
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the request alone for a move that isn't allowed", async () => {
+    const { id } = newRequest();
+    await changeStatus(id, "Done");
+    await changeStatus(id, "In Progress");
+    expect(getRequest(id)?.status).toBe("Done");
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["an unknown status", "Archived"],
+    ["a non-string status", 42],
+  ])("ignores %s and still refreshes", async (_label, status) => {
+    const { id } = newRequest();
+    await changeStatus(id, status);
+    expect(getRequest(id)?.status).toBe("Open");
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("ignores a missing id", async () => {
+    newRequest();
+    await changeStatus(undefined, "Done");
+    expect(listRequests()[0].status).toBe("Open");
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });

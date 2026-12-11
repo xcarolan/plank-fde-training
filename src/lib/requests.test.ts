@@ -6,6 +6,9 @@ import {
   getRequest,
   listRequests,
   requestSchema,
+  STATUS_TRANSITIONS,
+  STATUSES,
+  updateRequestStatus,
   type WorkRequest,
 } from "@/lib/requests";
 
@@ -188,5 +191,81 @@ describe("getRequest", () => {
     const { id } = createRequest(valid);
     getRequest(id)!.status = "Done";
     expect(getRequest(id)?.status).toBe("Open");
+  });
+});
+
+describe("STATUS_TRANSITIONS", () => {
+  it("never moves a request to the status it already has", () => {
+    for (const status of STATUSES) {
+      expect(STATUS_TRANSITIONS[status]).not.toContain(status);
+    }
+  });
+
+  it("lets every status be reached from another", () => {
+    const reachable = new Set(Object.values(STATUS_TRANSITIONS).flat());
+    expect([...reachable].sort()).toEqual([...STATUSES].sort());
+  });
+});
+
+describe("updateRequestStatus", () => {
+  it("moves a request along an allowed transition", () => {
+    const { id } = createRequest(valid);
+    expect(updateRequestStatus(id, "In Progress")?.status).toBe("In Progress");
+    expect(updateRequestStatus(id, "Done")?.status).toBe("Done");
+    expect(updateRequestStatus(id, "Open")?.status).toBe("Open");
+    expect(getRequest(id)?.status).toBe("Open");
+  });
+
+  it("refuses a move the current status doesn't allow", () => {
+    const { id } = createRequest(valid);
+    updateRequestStatus(id, "Done");
+    expect(updateRequestStatus(id, "In Progress")).toBeUndefined();
+    expect(updateRequestStatus(id, "Done")).toBeUndefined();
+    expect(getRequest(id)?.status).toBe("Done");
+  });
+
+  it("returns undefined for an unknown id", () => {
+    expect(updateRequestStatus("no-such-id", "Done")).toBeUndefined();
+  });
+
+  it("returns a copy that callers cannot use to change the store", () => {
+    const { id } = createRequest(valid);
+    updateRequestStatus(id, "In Progress")!.status = "Open";
+    expect(getRequest(id)?.status).toBe("In Progress");
+  });
+});
+
+describe("listRequests filters", () => {
+  function seed() {
+    const a = createRequest({ ...valid, title: "A", team: "Support" });
+    const b = createRequest({ ...valid, title: "B", team: "Finance" });
+    const c = createRequest({ ...valid, title: "C", team: "Support" });
+    updateRequestStatus(c.id, "Done");
+    return { a, b, c };
+  }
+
+  const titles = (requests: WorkRequest[]) => requests.map((r) => r.title);
+
+  it("filters by team, newest first", () => {
+    seed();
+    expect(titles(listRequests({ team: "Support" }))).toEqual(["C", "A"]);
+  });
+
+  it("filters by status", () => {
+    seed();
+    expect(titles(listRequests({ status: "Open" }))).toEqual(["B", "A"]);
+  });
+
+  it("combines team and status", () => {
+    seed();
+    expect(titles(listRequests({ team: "Support", status: "Done" }))).toEqual([
+      "C",
+    ]);
+    expect(listRequests({ team: "Finance", status: "Done" })).toEqual([]);
+  });
+
+  it("applies the limit after filtering", () => {
+    seed();
+    expect(titles(listRequests({ team: "Support", limit: 1 }))).toEqual(["C"]);
   });
 });
