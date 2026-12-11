@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { changeStatus } from "@/app/requests/actions";
 import { PriorityBadge, StatusBadge } from "@/components/request-badges";
 import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
-import { getRequest } from "@/lib/requests";
+import { Button } from "@/components/ui/button";
+import { getRequest, STATUS_TRANSITIONS } from "@/lib/requests";
 
 export const metadata: Metadata = { title: "Request" };
 
@@ -55,6 +57,19 @@ async function RequestDetail({ id }: { id: string }) {
           {formatDate(request.createdAt)}
         </time>
       </p>
+
+      <div className="mt-6 flex flex-wrap gap-2">
+        {STATUS_TRANSITIONS[request.status].map((status) => (
+          <form
+            key={status}
+            action={changeStatus.bind(null, request.id, status)}
+          >
+            <Button type="submit" variant="outline">
+              Move to {status}
+            </Button>
+          </form>
+        ))}
+      </div>
 
       <h2 className="mt-8 text-sm font-medium">Details</h2>
       {request.details ? (
