@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { RequestForm } from "@/components/request-form";
 import { SiteHeader } from "@/components/site-header";
+import { PageView } from "@/components/page-view";
 import { PRIORITIES, TEAMS } from "@/lib/requests";
 
 export const metadata: Metadata = { title: "New request" };
@@ -20,6 +21,7 @@ export default function NewRequestPage() {
           defaultPriority="Normal"
         />
       </main>
+      <PageView event="intake_viewed" />
     </>
   );
 }
