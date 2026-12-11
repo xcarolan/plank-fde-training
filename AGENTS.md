@@ -36,6 +36,7 @@ WorkBot is a Next.js (App Router) web app, scaffolded from the course template a
 - Skills (type to run): `/component <Name>`, `/api-route <name> [methods]`, `/pre-deploy`, `/pr-review [pr-number]`.
 - Reviewer agents used by `/pr-review`: `bug-hunter`, `performance-reviewer`, `security-reviewer` (`.claude/agents/`).
 - Hook: `.claude/settings.json` runs Prettier on every file Claude edits or writes (PostToolUse on `Edit|Write`).
+- MCP server: `workbot-db` in `.mcp.json` (`npm run mcp:db` by hand) gives read-only access to the database over stdio. Tools `query`, `schema` and `describe-table`, and the resource `db://tables`. Every statement runs alone in a read-only transaction that is rolled back. It connects with `MCP_DATABASE_URL` if set (use a read-only role), otherwise `DATABASE_URL`. An in-memory database is private to each process, so point it at Postgres or a PGlite directory to see the app's data.
 
 ## Conventions
 

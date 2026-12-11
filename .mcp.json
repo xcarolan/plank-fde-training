@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "workbot-db": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["--no-install", "tsx", "src/mcp/db-stdio.ts"]
+    }
+  }
+}
