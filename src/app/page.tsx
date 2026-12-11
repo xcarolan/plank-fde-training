@@ -14,7 +14,7 @@ export default function Home() {
           hand-offs, so teams spend their time on the work itself.
         </p>
         <div className="flex gap-3">
-          <Link href="/settings" className={buttonVariants()}>
+          <Link href="/admin/settings" className={buttonVariants()}>
             Settings
           </Link>
           <Link

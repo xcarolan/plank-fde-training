@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({ usePathname: vi.fn() }));
 
 const items = [
   { href: "/admin", label: "Overview" },
-  { href: "/settings", label: "Settings" },
+  { href: "/admin/settings", label: "Settings" },
 ];
 
 function render(pathname: string) {
@@ -20,13 +20,22 @@ describe("AdminNav", () => {
     const markup = render("/admin");
     expect(markup).toContain('<nav aria-label="Admin"');
     expect(markup).toMatch(/<a [^>]*href="\/admin"[^>]*>Overview<\/a>/);
-    expect(markup).toMatch(/<a [^>]*href="\/settings"[^>]*>Settings<\/a>/);
+    expect(markup).toMatch(
+      /<a [^>]*href="\/admin\/settings"[^>]*>Settings<\/a>/,
+    );
   });
 
   it("marks only the current page's link as current", () => {
     const markup = render("/admin");
     const current = markup.match(/<a [^>]*aria-current="page"[^>]*>/)?.[0];
     expect(current).toContain('href="/admin"');
+    expect(markup.match(/aria-current/g)).toHaveLength(1);
+  });
+
+  it("marks Settings as current on the settings page", () => {
+    const markup = render("/admin/settings");
+    const current = markup.match(/<a [^>]*aria-current="page"[^>]*>/)?.[0];
+    expect(current).toContain('href="/admin/settings"');
     expect(markup.match(/aria-current/g)).toHaveLength(1);
   });
 

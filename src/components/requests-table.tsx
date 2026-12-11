@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PriorityBadge, StatusBadge } from "@/components/request-badges";
 import {
   Table,
@@ -24,7 +25,14 @@ export function RequestsTable({ requests }: { requests: WorkRequest[] }) {
       <TableBody>
         {requests.map((request) => (
           <TableRow key={request.id}>
-            <TableCell className="font-medium">{request.title}</TableCell>
+            <TableCell className="font-medium">
+              <Link
+                href={`/requests/${request.id}`}
+                className="hover:underline"
+              >
+                {request.title}
+              </Link>
+            </TableCell>
             <TableCell>{request.team}</TableCell>
             <TableCell>
               <PriorityBadge priority={request.priority} />

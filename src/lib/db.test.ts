@@ -1,0 +1,59 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const unsafe = vi.fn();
+const postgres = vi.fn(() => ({ unsafe }));
+vi.mock("postgres", () => ({ default: postgres }));
+
+async function load(databaseUrl: string) {
+  vi.resetModules();
+  vi.doMock("@/lib/config", () => ({ config: { databaseUrl } }));
+  return import("@/lib/db");
+}
+
+beforeEach(() => {
+  delete (globalThis as { __workbotDb?: unknown }).__workbotDb;
+  unsafe.mockReset().mockResolvedValue([]);
+  postgres.mockClear();
+});
+
+afterEach(() => {
+  delete (globalThis as { __workbotDb?: unknown }).__workbotDb;
+});
+
+describe("query", () => {
+  it("uses postgres.js for a postgres:// URL", async () => {
+    unsafe.mockResolvedValueOnce([]).mockResolvedValueOnce([{ n: 1 }]);
+    const { query } = await load("postgres://user:pw@db.example/app");
+
+    expect(await query("select $1::int as n", [1])).toEqual([{ n: 1 }]);
+    expect(postgres).toHaveBeenCalledWith(
+      "postgres://user:pw@db.example/app",
+      expect.objectContaining({ max: 5 }),
+    );
+    expect(unsafe).toHaveBeenLastCalledWith("select $1::int as n", [1]);
+  });
+
+  it("uses embedded PGlite when there is no URL", async () => {
+    const { query } = await load("");
+
+    expect(await query("select $1::int as n", [7])).toEqual([{ n: 7 }]);
+    expect(postgres).not.toHaveBeenCalled();
+  });
+
+  it("creates the requests table once", async () => {
+    const { query } = await load("");
+    await query("select 1");
+    expect(await query("select count(*)::int as n from requests")).toEqual([
+      { n: 0 },
+    ]);
+  });
+
+  it("tries again after a failed connection", async () => {
+    unsafe.mockRejectedValueOnce(new Error("connection refused"));
+    const { query } = await load("postgres://db.example/app");
+
+    await expect(query("select 1")).rejects.toThrow("connection refused");
+    unsafe.mockResolvedValue([{ ok: true }]);
+    expect(await query("select 1")).toEqual([{ ok: true }]);
+  });
+});
