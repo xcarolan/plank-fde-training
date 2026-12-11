@@ -10,7 +10,7 @@
     "format:check": "prettier --check .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run lint && npm run format:check && npm run typecheck && npm run test && npm run build"
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm run test && npm run build && pnpm --filter workbot-site check"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

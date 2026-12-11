@@ -15,4 +15,10 @@ const eslintConfig = defineConfig([
   ]),
 ]);
 
-export default eslintConfig;
+export default [
+  {
+    ignores: ["**/node_modules/**", "**/.next/**", "dist/**", "site/**"],
+  },
+
+  eslintConfig,
+];
