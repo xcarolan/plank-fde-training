@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
@@ -8,8 +8,10 @@ import {
   DETAILS_MAX,
   PRIORITIES,
   requestSchema,
+  STATUSES,
   TEAMS,
   TITLE_MAX,
+  updateRequestStatus,
 } from "@/lib/requests";
 
 type Field = "title" | "details" | "team" | "priority";
@@ -59,4 +61,19 @@ function echoValues(input: Record<Field, FormDataEntryValue | null>) {
     team: oneOf(input.team, TEAMS),
     priority: oneOf(input.priority, PRIORITIES),
   };
+}
+
+// Server Action arguments come from the client, so check them before use.
+const changeStatusArgs = z.tuple([z.string().min(1), z.enum(STATUSES)]);
+
+/**
+ * Moves a request to a new status, then re-renders the current page. Bound to
+ * the request id and target status by each button on the detail page.
+ */
+export async function changeStatus(id: unknown, status: unknown) {
+  const args = changeStatusArgs.safeParse([id, status]);
+  // A stale page can offer a move that is no longer allowed; refreshing shows
+  // the request as it is now either way.
+  if (args.success) await updateRequestStatus(...args.data);
+  refresh();
 }

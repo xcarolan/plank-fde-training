@@ -39,6 +39,13 @@ export type RequestInput = z.infer<typeof requestSchema>;
 
 export type Status = (typeof STATUSES)[number];
 
+/** The statuses a request in each status can move to. */
+export const STATUS_TRANSITIONS: Record<Status, readonly Status[]> = {
+  Open: ["In Progress", "Done"],
+  "In Progress": ["Done", "Open"],
+  Done: ["Open"],
+};
+
 /** A request as stored: the validated fields plus what the app assigns. */
 export type WorkRequest = RequestInput & {
   id: string;
@@ -71,6 +78,42 @@ export async function listRequests({ limit }: { limit?: number } = {}): Promise<
      limit $1::int`,
     [limit ?? null],
   );
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The request with this id, or undefined when there is none. */
+export async function getRequest(id: string): Promise<WorkRequest | undefined> {
+  // The id column is a uuid, so anything else can't match (and would make the query fail).
+  if (!UUID.test(id)) return undefined;
+  const [request] = await query<WorkRequest>(
+    `select ${COLUMNS} from requests where id = $1`,
+    [id],
+  );
+  return request;
+}
+
+/**
+ * Moves a request to `status` if its current status allows it. Returns the
+ * updated request, or undefined if there is no such request or the move isn't
+ * allowed.
+ */
+export async function updateRequestStatus(
+  id: string,
+  status: Status,
+): Promise<WorkRequest | undefined> {
+  const request = await getRequest(id);
+  if (!request || !STATUS_TRANSITIONS[request.status].includes(status)) {
+    return undefined;
+  }
+  // Match on the status we checked, so a concurrent change can't be overwritten.
+  const [updated] = await query<WorkRequest>(
+    `update requests set status = $2
+     where id = $1 and status = $3
+     returning ${COLUMNS}`,
+    [id, status, request.status],
+  );
+  return updated;
 }
 
 /** How many requests have each status, including statuses with none. */

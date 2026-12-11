@@ -4,8 +4,12 @@ import { query } from "@/lib/db";
 import {
   countRequestsByStatus,
   createRequest,
+  getRequest,
   listRequests,
   requestSchema,
+  STATUS_TRANSITIONS,
+  STATUSES,
+  updateRequestStatus,
 } from "@/lib/requests";
 
 const valid = {
@@ -160,5 +164,57 @@ describe("countRequestsByStatus", () => {
       "In Progress": 1,
       Done: 1,
     });
+  });
+});
+
+describe("getRequest", () => {
+  it("finds a request by id", async () => {
+    const created = await createRequest(valid);
+    expect(await getRequest(created.id)).toEqual(created);
+  });
+
+  it("returns undefined for an unknown id", async () => {
+    await createRequest(valid);
+    expect(await getRequest("does-not-exist")).toBeUndefined();
+    expect(
+      await getRequest("00000000-0000-4000-8000-000000000000"),
+    ).toBeUndefined();
+  });
+});
+
+describe("STATUS_TRANSITIONS", () => {
+  it("never moves a request to the status it already has", () => {
+    for (const status of STATUSES) {
+      expect(STATUS_TRANSITIONS[status]).not.toContain(status);
+    }
+  });
+
+  it("lets every status be reached from another", () => {
+    const reachable = new Set(Object.values(STATUS_TRANSITIONS).flat());
+    expect([...reachable].sort()).toEqual([...STATUSES].sort());
+  });
+});
+
+describe("updateRequestStatus", () => {
+  it("moves a request along an allowed transition", async () => {
+    const { id } = await createRequest(valid);
+    expect((await updateRequestStatus(id, "In Progress"))?.status).toBe(
+      "In Progress",
+    );
+    expect((await updateRequestStatus(id, "Done"))?.status).toBe("Done");
+    expect((await updateRequestStatus(id, "Open"))?.status).toBe("Open");
+    expect((await getRequest(id))?.status).toBe("Open");
+  });
+
+  it("refuses a move the current status doesn't allow", async () => {
+    const { id } = await createRequest(valid);
+    await updateRequestStatus(id, "Done");
+    expect(await updateRequestStatus(id, "In Progress")).toBeUndefined();
+    expect(await updateRequestStatus(id, "Done")).toBeUndefined();
+    expect((await getRequest(id))?.status).toBe("Done");
+  });
+
+  it("returns undefined for an unknown id", async () => {
+    expect(await updateRequestStatus("no-such-id", "Done")).toBeUndefined();
   });
 });
