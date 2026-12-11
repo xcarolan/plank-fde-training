@@ -30,13 +30,16 @@ const readOnly = { readOnlyHint: true, openWorldHint: true } as const;
  * An MCP server that reads WorkBot's analytics back from PostHog. Pass
  * `null` when PostHog isn't configured: the tools then say what to set.
  */
-export function createPostHogServer(client: PostHogClient | null): McpServer {
+export function createPostHogServer(
+  client: PostHogClient | null,
+  unavailable: string = NOT_CONFIGURED,
+): McpServer {
   const server = new McpServer({ name: "workbot-posthog", version: "1.0.0" });
 
   // Runs a tool body, turning a missing client or a failed call into a tool
   // error the calling model can read.
   const run = async (body: (client: PostHogClient) => Promise<unknown>) => {
-    if (!client) return failure(NOT_CONFIGURED);
+    if (!client) return failure(unavailable);
     try {
       return data(await body(client));
     } catch (error) {
@@ -49,7 +52,7 @@ export function createPostHogServer(client: PostHogClient | null): McpServer {
     {
       title: "Recent events",
       description:
-        "The most recent occurrences of one event (newest first), with timestamp, visitor id and properties.",
+        "The most recent occurrences of one event (newest first), with timestamp, anonymous visitor id and the app's own properties (PostHog's $-properties are left out).",
       inputSchema: {
         event: eventName.describe("Event name, e.g. intake_viewed"),
         hours: z

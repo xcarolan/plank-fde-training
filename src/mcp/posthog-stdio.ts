@@ -13,21 +13,23 @@ async function main() {
     error: (...args: unknown[]) => console.error(...args),
   });
   const { config } = await import("@/lib/config");
-  const { createPostHogClient } = await import("@/mcp/posthog-client");
+  const { apiHostProblem, createPostHogClient } =
+    await import("@/mcp/posthog-client");
   const { createPostHogServer } = await import("@/mcp/posthog-server");
 
+  const hostProblem = apiHostProblem(config.posthogApiHost);
   const configured = Boolean(
-    config.posthogPersonalApiKey && config.posthogProjectId,
+    config.posthogPersonalApiKey && config.posthogProjectId && !hostProblem,
   );
-  const server = createPostHogServer(
-    configured
-      ? createPostHogClient({
+  const server = configured
+    ? createPostHogServer(
+        createPostHogClient({
           host: config.posthogApiHost,
           apiKey: config.posthogPersonalApiKey,
           projectId: config.posthogProjectId,
-        })
-      : null,
-  );
+        }),
+      )
+    : createPostHogServer(null, hostProblem ?? undefined);
 
   let closing = false;
   const shutdown = async () => {
@@ -44,7 +46,9 @@ async function main() {
   console.error(
     configured
       ? "workbot-posthog MCP server ready"
-      : "workbot-posthog MCP server ready (not configured: tools will say what to set)",
+      : `workbot-posthog MCP server ready, but PostHog is unavailable: ${
+          hostProblem ?? "set POSTHOG_PERSONAL_API_KEY and POSTHOG_PROJECT_ID"
+        }`,
   );
 }
 

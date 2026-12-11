@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  apiHostProblem,
   createPostHogClient,
   type PostHogApiSettings,
 } from "@/mcp/posthog-client";
@@ -115,6 +116,34 @@ describe("createPostHogClient", () => {
     expect((error as Error).message).not.toContain("phx_secret_key");
   });
 
+  it("names the host in the hint, in case the region is wrong", async () => {
+    reply = () => json({}, 401);
+    const client = createPostHogClient(SETTINGS, fakeFetch);
+    await expect(client.hogql("SELECT 1")).rejects.toThrow(
+      "PostHog (posthog.test) answered HTTP 401. Check the personal API key and its read scopes, and that posthog.test is your project's region.",
+    );
+  });
+
+  it.each([
+    ["http://us.posthog.com", /must use https/],
+    ["ftp://posthog.test", /must use https/],
+    ["us.posthog.com", /is not a URL/],
+  ])("refuses to send the key to %s", (host, message) => {
+    expect(() => createPostHogClient({ ...SETTINGS, host }, fakeFetch)).toThrow(
+      message,
+    );
+    expect(fakeFetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "https://eu.posthog.com",
+    "http://localhost:8000",
+    "http://127.0.0.1:3998",
+    "http://[::1]:8000",
+  ])("accepts %s", (host) => {
+    expect(apiHostProblem(host)).toBeNull();
+  });
+
   it("explains a network failure", async () => {
     fakeFetch.mockRejectedValueOnce(new Error("ECONNREFUSED"));
     const client = createPostHogClient(SETTINGS, fakeFetch);
@@ -134,6 +163,19 @@ describe("the PostHog MCP server", () => {
       "get-events",
     ]);
     for (const tool of tools) expect(tool.annotations?.readOnlyHint).toBe(true);
+  });
+
+  it("passes on why PostHog is unavailable", async () => {
+    const server = createPostHogServer(
+      null,
+      "POSTHOG_API_HOST must use https://",
+    );
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const mcp = new Client({ name: "test", version: "1.0.0" });
+    await Promise.all([server.connect(b), mcp.connect(a)]);
+    const result = await call(mcp, "get-events", { event: "intake_viewed" });
+    expect(result.isError).toBe(true);
+    expect(result.text).toBe("POSTHOG_API_HOST must use https://");
   });
 
   it("says what to set when PostHog isn't configured, without calling it", async () => {
@@ -180,6 +222,36 @@ describe("get-events", () => {
     expect(query).toContain("WHERE event = 'request_created'");
     expect(query).toContain("INTERVAL 2 HOUR");
     expect(query).toContain("LIMIT 5");
+  });
+
+  it("leaves out PostHog's own $-properties, which can hold IPs and URLs", async () => {
+    reply = () =>
+      json({
+        columns: ["event", "timestamp", "distinct_id", "properties"],
+        results: [
+          [
+            "$pageview",
+            "2026-12-10T12:00:01Z",
+            "visitor-1",
+            {
+              $ip: "203.0.113.7",
+              $current_url: "https://workbot.test/requests?team=Finance",
+              $referrer: "https://mail.example.com/",
+              $raw_user_agent: "Mozilla/5.0",
+              team: "Finance",
+            },
+          ],
+          ["$pageview", "2026-12-10T12:00:00Z", "visitor-2", "not json"],
+        ],
+      });
+    const mcp = await connect();
+    const result = await call(mcp, "get-events", { event: "$pageview" });
+    expect(
+      result.data.map((e: { properties: unknown }) => e.properties),
+    ).toEqual([{ team: "Finance" }, {}]);
+    expect(result.text).not.toMatch(
+      /203\.0\.113|workbot\.test|mail\.example|Mozilla/,
+    );
   });
 
   it("uses defaults of 24 hours and 20 events", async () => {

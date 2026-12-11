@@ -33,12 +33,23 @@ export async function getEvents(
   );
   return rows.map((row) => ({
     ...row,
-    // HogQL can return properties as a JSON string.
-    properties:
-      typeof row.properties === "string"
-        ? safeJson(row.properties)
-        : row.properties,
+    properties: ownProperties(row.properties),
   }));
+}
+
+/**
+ * Only the app's own properties. PostHog's `$`-prefixed ones can hold IPs,
+ * URLs, referrers and user agents (personal data this project never reads
+ * back), and there are dozens per event, which would crowd the caller's
+ * context. HogQL can return properties as a JSON string.
+ */
+export function ownProperties(properties: unknown): Record<string, unknown> {
+  const parsed =
+    typeof properties === "string" ? safeJson(properties) : properties;
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+  return Object.fromEntries(
+    Object.entries(parsed).filter(([key]) => !key.startsWith("$")),
+  );
 }
 
 /** Whether an event arrived in the last `minutes`, how often, and when last. */
