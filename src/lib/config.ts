@@ -8,4 +8,9 @@ export const config = {
   // PostHog project API key. Without one, analytics does nothing.
   posthogKey: process.env.POSTHOG_KEY || "",
   posthogHost: process.env.POSTHOG_HOST || "https://us.i.posthog.com",
+  // For the PostHog MCP server, which reads events back. Reading needs a
+  // personal API key and the app host, not the capture key and host above.
+  posthogPersonalKey: process.env.POSTHOG_PERSONAL_API_KEY || "",
+  posthogProjectId: process.env.POSTHOG_PROJECT_ID || "",
+  posthogApiHost: process.env.POSTHOG_API_HOST || "https://us.posthog.com",
 };
