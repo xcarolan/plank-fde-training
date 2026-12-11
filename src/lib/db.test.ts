@@ -105,4 +105,14 @@ describe("query", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("reports which database it is using", async () => {
+    const { databaseKind } = await load("memory://");
+    expect(await databaseKind()).toBe("memory");
+  });
+
+  it("reports postgres for a postgres:// URL", async () => {
+    const { databaseKind } = await load("postgres://db.example/app");
+    expect(await databaseKind()).toBe("postgres");
+  });
 });

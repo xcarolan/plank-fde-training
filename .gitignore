@@ -44,3 +44,6 @@ next-env.d.ts
 
 # embedded database
 /.data/
+
+# embedded database
+/.data/
