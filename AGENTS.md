@@ -35,6 +35,7 @@ WorkBot is a Next.js (App Router) web app, scaffolded from the course template a
 
 - Skills (type to run): `/component <Name>`, `/api-route <name> [methods]`, `/pre-deploy`, `/pr-review [pr-number]`.
 - Reviewer agents used by `/pr-review`: `bug-hunter`, `performance-reviewer`, `security-reviewer` (`.claude/agents/`).
+- Folder guide: `content/policies/CLAUDE.md` explains how to write a company policy. Read it before adding or changing one.
 - Hook: `.claude/settings.json` runs Prettier on every file Claude edits or writes (PostToolUse on `Edit|Write`).
 
 ## Conventions
