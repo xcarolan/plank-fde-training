@@ -20,18 +20,21 @@ type Column = {
   default: string | null;
 };
 
+// Base tables only, matching db://tables: views are left out.
 const COLUMNS = `
-  SELECT table_name AS "table", column_name AS name, data_type AS type,
-         is_nullable = 'YES' AS nullable, column_default AS "default"
-  FROM information_schema.columns
-  WHERE table_schema = 'public'`;
+  SELECT c.table_name AS "table", c.column_name AS name, c.data_type AS type,
+         c.is_nullable = 'YES' AS nullable, c.column_default AS "default"
+  FROM information_schema.columns c
+  JOIN information_schema.tables t
+    ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+  WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE'`;
 
 /** Every public table with its columns. */
 export async function schema(
   db: ReadOnlyDb,
 ): Promise<Record<string, Column[]>> {
   const rows = await db.run<Column & { table: string }>(
-    `${COLUMNS} ORDER BY table_name, ordinal_position`,
+    `${COLUMNS} ORDER BY c.table_name, c.ordinal_position`,
   );
   const tables: Record<string, Column[]> = {};
   for (const { table, ...column } of rows) (tables[table] ??= []).push(column);
@@ -41,7 +44,7 @@ export async function schema(
 /** One table's columns, indexes and constraints, or undefined if there is no such table. */
 export async function describeTable(db: ReadOnlyDb, table: string) {
   const columns = await db.run<Column & { table: string }>(
-    `${COLUMNS} AND table_name = $1 ORDER BY ordinal_position`,
+    `${COLUMNS} AND c.table_name = $1 ORDER BY c.ordinal_position`,
     [table],
   );
   if (columns.length === 0) return undefined;
@@ -82,11 +85,12 @@ export async function runQuery(db: ReadOnlyDb, sql: string) {
   };
 }
 
-/** JSON that also handles bigint values, which some drivers return for int8. */
+/**
+ * Compact JSON (fewer tokens for the calling model) that also handles bigint
+ * values, which some drivers return for int8.
+ */
 export function toJson(value: unknown): string {
-  return JSON.stringify(
-    value,
-    (_key, v) => (typeof v === "bigint" ? v.toString() : v),
-    2,
+  return JSON.stringify(value, (_key, v) =>
+    typeof v === "bigint" ? v.toString() : v,
   );
 }

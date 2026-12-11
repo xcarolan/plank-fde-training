@@ -11,9 +11,13 @@ async function main() {
   const db = await openReadOnlyDb(config.mcpDatabaseUrl);
   const server = createDbServer(db);
 
+  // A client exiting can fire more than one of these; close only once.
+  let closing = false;
   const shutdown = async () => {
-    await server.close();
-    await db.close();
+    if (closing) return;
+    closing = true;
+    await server.close().catch(() => {});
+    await db.close().catch(() => {});
     process.exit(0);
   };
   process.stdin.on("close", shutdown);
