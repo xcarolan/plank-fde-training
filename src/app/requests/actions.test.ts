@@ -1,5 +1,6 @@
 import { refresh, revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { query } from "@/lib/db";
 import { changeStatus, submitRequest } from "@/app/requests/actions";
 import { createRequest, getRequest, listRequests } from "@/lib/requests";
 
@@ -12,10 +13,10 @@ function form(fields: Record<string, string>) {
 // These need a running Next.js request; record the calls instead.
 vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.mocked(revalidatePath).mockClear();
   vi.mocked(refresh).mockClear();
-  delete (globalThis as { __workbotRequests?: unknown }).__workbotRequests;
+  await query("delete from requests");
 });
 
 describe("submitRequest", () => {
@@ -34,7 +35,7 @@ describe("submitRequest", () => {
       team: undefined,
       priority: undefined,
     });
-    expect(listRequests()).toEqual([]);
+    expect(await listRequests()).toEqual([]);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -68,7 +69,7 @@ describe("submitRequest", () => {
       digest: expect.stringMatching(/;\/requests;/),
     });
     expect(revalidatePath).toHaveBeenCalledWith("/requests");
-    expect(listRequests()).toMatchObject([
+    expect(await listRequests()).toMatchObject([
       {
         title: "Guest wifi password rotation",
         team: "Support",
@@ -84,17 +85,17 @@ describe("changeStatus", () => {
     createRequest({ title: "Badge printer", team: "Operations" });
 
   it("moves the request and refreshes the page", async () => {
-    const { id } = newRequest();
+    const { id } = await newRequest();
     await changeStatus(id, "In Progress");
-    expect(getRequest(id)?.status).toBe("In Progress");
+    expect((await getRequest(id))?.status).toBe("In Progress");
     expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("leaves the request alone for a move that isn't allowed", async () => {
-    const { id } = newRequest();
+    const { id } = await newRequest();
     await changeStatus(id, "Done");
     await changeStatus(id, "In Progress");
-    expect(getRequest(id)?.status).toBe("Done");
+    expect((await getRequest(id))?.status).toBe("Done");
     expect(refresh).toHaveBeenCalledTimes(2);
   });
 
@@ -102,16 +103,16 @@ describe("changeStatus", () => {
     ["an unknown status", "Archived"],
     ["a non-string status", 42],
   ])("ignores %s and still refreshes", async (_label, status) => {
-    const { id } = newRequest();
+    const { id } = await newRequest();
     await changeStatus(id, status);
-    expect(getRequest(id)?.status).toBe("Open");
+    expect((await getRequest(id))?.status).toBe("Open");
     expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("ignores a missing id and still refreshes", async () => {
-    newRequest();
+    await newRequest();
     await changeStatus(undefined, "Done");
-    expect(listRequests()[0].status).toBe("Open");
+    expect((await listRequests())[0].status).toBe("Open");
     expect(refresh).toHaveBeenCalledOnce();
   });
 });

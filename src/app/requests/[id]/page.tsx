@@ -38,9 +38,9 @@ export default function RequestPage({ params }: PageProps<"/requests/[id]">) {
 }
 
 async function RequestDetail({ id }: { id: string }) {
-  // The request lives in server memory, so look it up per request.
+  // Requests change as people act on them, so look it up per request, not at build time.
   await connection();
-  const request = getRequest(id);
+  const request = await getRequest(id);
   if (!request) notFound();
 
   return (

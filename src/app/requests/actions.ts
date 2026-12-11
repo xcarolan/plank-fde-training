@@ -42,7 +42,7 @@ export async function submitRequest(
     };
   }
 
-  createRequest(result.data);
+  await createRequest(result.data);
   revalidatePath("/requests");
   redirect("/requests");
 }
@@ -74,6 +74,6 @@ export async function changeStatus(id: unknown, status: unknown) {
   const args = changeStatusArgs.safeParse([id, status]);
   // A stale page can offer a move that is no longer allowed; refreshing shows
   // the request as it is now either way.
-  if (args.success) updateRequestStatus(...args.data);
+  if (args.success) await updateRequestStatus(...args.data);
   refresh();
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { query } from "@/lib/db";
 
 // The lists the intake form's selects are filled from.
 export const TEAMS = ["Operations", "Support", "Finance"] as const;
@@ -52,68 +53,78 @@ export type WorkRequest = RequestInput & {
   createdAt: Date;
 };
 
-// Kept on globalThis so every module instance (and dev hot reloads) share one list.
-const store = globalThis as typeof globalThis & {
-  __workbotRequests?: WorkRequest[];
-};
-
-function requests(): WorkRequest[] {
-  store.__workbotRequests ??= [];
-  return store.__workbotRequests;
-}
+const COLUMNS = `id, title, details, team, priority, status, created_at as "createdAt"`;
 
 /** Validates the input and stores a new Open request. Throws a ZodError if the input is invalid. */
-export function createRequest(input: unknown): WorkRequest {
-  const request: WorkRequest = {
-    ...requestSchema.parse(input),
-    id: crypto.randomUUID(),
-    status: "Open",
-    createdAt: new Date(),
-  };
-  requests().unshift(request);
-  return structuredClone(request);
+export async function createRequest(input: unknown): Promise<WorkRequest> {
+  const { title, details, team, priority } = requestSchema.parse(input);
+  const [request] = await query<WorkRequest>(
+    `insert into requests (title, details, team, priority)
+     values ($1, $2, $3, $4)
+     returning ${COLUMNS}`,
+    [title, details, team, priority],
+  );
+  return request;
+}
+
+/** Requests, newest first; at most `limit` of them when it is given. */
+export async function listRequests({ limit }: { limit?: number } = {}): Promise<
+  WorkRequest[]
+> {
+  // A null limit means no limit.
+  return query<WorkRequest>(
+    `select ${COLUMNS} from requests
+     order by created_at desc, seq desc
+     limit $1::int`,
+    [limit ?? null],
+  );
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The request with this id, or undefined when there is none. */
+export async function getRequest(id: string): Promise<WorkRequest | undefined> {
+  // The id column is a uuid, so anything else can't match (and would make the query fail).
+  if (!UUID.test(id)) return undefined;
+  const [request] = await query<WorkRequest>(
+    `select ${COLUMNS} from requests where id = $1`,
+    [id],
+  );
+  return request;
 }
 
 /**
- * Requests, newest first; at most `limit` of them when it is given. Returns
- * copies, so callers cannot change the store, and copies only what it returns.
+ * Moves a request to `status` if its current status allows it. Returns the
+ * updated request, or undefined if there is no such request or the move isn't
+ * allowed.
  */
-export function listRequests({
-  limit,
-}: { limit?: number } = {}): WorkRequest[] {
-  const all = requests();
-  return structuredClone(limit === undefined ? all : all.slice(0, limit));
-}
-
-/** The request with this id (a copy), or undefined when there is none. */
-export function getRequest(id: string): WorkRequest | undefined {
-  const request = requests().find((r) => r.id === id);
-  return request && structuredClone(request);
-}
-
-/**
- * Moves a request to `status` if its current status allows it. Returns a copy
- * of the updated request, or undefined if there is no such request or the
- * move isn't allowed.
- */
-export function updateRequestStatus(
+export async function updateRequestStatus(
   id: string,
   status: Status,
-): WorkRequest | undefined {
-  const request = requests().find((r) => r.id === id);
+): Promise<WorkRequest | undefined> {
+  const request = await getRequest(id);
   if (!request || !STATUS_TRANSITIONS[request.status].includes(status)) {
     return undefined;
   }
-  request.status = status;
-  return structuredClone(request);
+  // Match on the status we checked, so a concurrent change can't be overwritten.
+  const [updated] = await query<WorkRequest>(
+    `update requests set status = $2
+     where id = $1 and status = $3
+     returning ${COLUMNS}`,
+    [id, status, request.status],
+  );
+  return updated;
 }
 
 /** How many requests have each status, including statuses with none. */
-export function countRequestsByStatus(): Record<Status, number> {
+export async function countRequestsByStatus(): Promise<Record<Status, number>> {
   const counts = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<
     Status,
     number
   >;
-  for (const request of requests()) counts[request.status]++;
+  const rows = await query<{ status: Status; count: number }>(
+    `select status, count(*)::int as count from requests group by status`,
+  );
+  for (const { status, count } of rows) counts[status] = count;
   return counts;
 }

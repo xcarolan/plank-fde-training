@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
+import { query } from "@/lib/db";
 import {
   countRequestsByStatus,
   createRequest,
@@ -9,7 +10,6 @@ import {
   STATUS_TRANSITIONS,
   STATUSES,
   updateRequestStatus,
-  type WorkRequest,
 } from "@/lib/requests";
 
 const valid = {
@@ -19,9 +19,9 @@ const valid = {
   priority: "High",
 };
 
-beforeEach(() => {
-  // Start each test with an empty in-memory list.
-  delete (globalThis as { __workbotRequests?: unknown }).__workbotRequests;
+beforeEach(async () => {
+  // Start each test with no requests.
+  await query("delete from requests");
 });
 
 describe("requestSchema", () => {
@@ -84,8 +84,11 @@ describe("requestSchema", () => {
 });
 
 describe("createRequest", () => {
-  it("stores a trimmed, Open request with an id and timestamp", () => {
-    const request = createRequest({ ...valid, title: "  Badge printer  " });
+  it("stores a trimmed, Open request with an id and timestamp", async () => {
+    const request = await createRequest({
+      ...valid,
+      title: "  Badge printer  ",
+    });
     expect(request).toMatchObject({
       title: "Badge printer",
       team: "Operations",
@@ -94,80 +97,69 @@ describe("createRequest", () => {
     });
     expect(request.id).toEqual(expect.any(String));
     expect(request.createdAt).toBeInstanceOf(Date);
-    expect(listRequests()).toEqual([request]);
+    expect(await listRequests()).toEqual([request]);
   });
 
-  it("throws on invalid input and stores nothing", () => {
-    expect(() => createRequest({ ...valid, title: "" })).toThrow(ZodError);
-    expect(listRequests()).toEqual([]);
+  it("throws on invalid input and stores nothing", async () => {
+    await expect(createRequest({ ...valid, title: "" })).rejects.toThrow(
+      ZodError,
+    );
+    expect(await listRequests()).toEqual([]);
+  });
+
+  it("keeps quotes and SQL text in a title as plain text", async () => {
+    const title = "Robert'); drop table requests;--";
+    await createRequest({ ...valid, title });
+    expect(await listRequests()).toMatchObject([{ title }]);
   });
 });
 
 describe("listRequests", () => {
-  it("returns requests newest first", () => {
-    const first = createRequest({ ...valid, title: "First" });
-    const second = createRequest({ ...valid, title: "Second" });
-    expect(listRequests().map((r) => r.id)).toEqual([second.id, first.id]);
+  it("returns requests newest first", async () => {
+    const first = await createRequest({ ...valid, title: "First" });
+    const second = await createRequest({ ...valid, title: "Second" });
+    expect((await listRequests()).map((r) => r.id)).toEqual([
+      second.id,
+      first.id,
+    ]);
   });
 
-  it("returns at most `limit` requests, newest first", () => {
-    const ids = ["A", "B", "C"].map(
-      (title) => createRequest({ ...valid, title }).id,
-    );
-    expect(listRequests({ limit: 2 }).map((r) => r.id)).toEqual([
+  it("returns at most `limit` requests, newest first", async () => {
+    const ids: string[] = [];
+    for (const title of ["A", "B", "C"])
+      ids.push((await createRequest({ ...valid, title })).id);
+    expect((await listRequests({ limit: 2 })).map((r) => r.id)).toEqual([
       ids[2],
       ids[1],
     ]);
-    expect(listRequests({ limit: 10 })).toHaveLength(3);
-    expect(listRequests({ limit: 0 })).toEqual([]);
-  });
-
-  it("returns a copy that callers cannot use to change the list", () => {
-    createRequest(valid);
-    listRequests().pop();
-    expect(listRequests()).toHaveLength(1);
-  });
-
-  it("returns request copies that callers cannot use to change the store", () => {
-    const created = createRequest(valid);
-    created.status = "Done";
-    const listed = listRequests()[0];
-    listed.title = "Changed";
-    listed.createdAt.setFullYear(2000);
-    expect(listRequests()[0]).toMatchObject({
-      status: "Open",
-      title: valid.title,
-    });
-    expect(listRequests()[0].createdAt.getFullYear()).not.toBe(2000);
-  });
-
-  it("shares one list across module instances via globalThis", async () => {
-    createRequest(valid);
-    vi.resetModules();
-    const fresh = await import("@/lib/requests");
-    expect(fresh.listRequests()).toHaveLength(1);
+    expect(await listRequests({ limit: 10 })).toHaveLength(3);
+    expect(await listRequests({ limit: 0 })).toEqual([]);
   });
 });
 
 describe("countRequestsByStatus", () => {
-  it("counts zero for every status when there are no requests", () => {
-    expect(countRequestsByStatus()).toEqual({
+  it("counts zero for every status when there are no requests", async () => {
+    expect(await countRequestsByStatus()).toEqual({
       Open: 0,
       "In Progress": 0,
       Done: 0,
     });
   });
 
-  it("counts each status", () => {
+  it("counts each status", async () => {
     for (const title of ["A", "B", "C", "D"])
-      createRequest({ ...valid, title });
-    // Nothing changes status yet, so set two directly in the store.
-    const stored = (globalThis as { __workbotRequests?: WorkRequest[] })
-      .__workbotRequests!;
-    stored[0].status = "In Progress";
-    stored[1].status = "Done";
+      await createRequest({ ...valid, title });
+    // Nothing changes status yet, so set two directly in the database.
+    await query("update requests set status = $1 where title = $2", [
+      "In Progress",
+      "A",
+    ]);
+    await query("update requests set status = $1 where title = $2", [
+      "Done",
+      "B",
+    ]);
 
-    expect(countRequestsByStatus()).toEqual({
+    expect(await countRequestsByStatus()).toEqual({
       Open: 2,
       "In Progress": 1,
       Done: 1,
@@ -176,20 +168,17 @@ describe("countRequestsByStatus", () => {
 });
 
 describe("getRequest", () => {
-  it("finds a request by id", () => {
-    const created = createRequest(valid);
-    expect(getRequest(created.id)).toEqual(created);
+  it("finds a request by id", async () => {
+    const created = await createRequest(valid);
+    expect(await getRequest(created.id)).toEqual(created);
   });
 
-  it("returns undefined for an unknown id", () => {
-    createRequest(valid);
-    expect(getRequest("does-not-exist")).toBeUndefined();
-  });
-
-  it("returns a copy, so callers cannot change the store", () => {
-    const created = createRequest(valid);
-    getRequest(created.id)!.title = "Changed";
-    expect(getRequest(created.id)!.title).toBe(valid.title);
+  it("returns undefined for an unknown id", async () => {
+    await createRequest(valid);
+    expect(await getRequest("does-not-exist")).toBeUndefined();
+    expect(
+      await getRequest("00000000-0000-4000-8000-000000000000"),
+    ).toBeUndefined();
   });
 });
 
@@ -207,29 +196,25 @@ describe("STATUS_TRANSITIONS", () => {
 });
 
 describe("updateRequestStatus", () => {
-  it("moves a request along an allowed transition", () => {
-    const { id } = createRequest(valid);
-    expect(updateRequestStatus(id, "In Progress")?.status).toBe("In Progress");
-    expect(updateRequestStatus(id, "Done")?.status).toBe("Done");
-    expect(updateRequestStatus(id, "Open")?.status).toBe("Open");
-    expect(getRequest(id)?.status).toBe("Open");
+  it("moves a request along an allowed transition", async () => {
+    const { id } = await createRequest(valid);
+    expect((await updateRequestStatus(id, "In Progress"))?.status).toBe(
+      "In Progress",
+    );
+    expect((await updateRequestStatus(id, "Done"))?.status).toBe("Done");
+    expect((await updateRequestStatus(id, "Open"))?.status).toBe("Open");
+    expect((await getRequest(id))?.status).toBe("Open");
   });
 
-  it("refuses a move the current status doesn't allow", () => {
-    const { id } = createRequest(valid);
-    updateRequestStatus(id, "Done");
-    expect(updateRequestStatus(id, "In Progress")).toBeUndefined();
-    expect(updateRequestStatus(id, "Done")).toBeUndefined();
-    expect(getRequest(id)?.status).toBe("Done");
+  it("refuses a move the current status doesn't allow", async () => {
+    const { id } = await createRequest(valid);
+    await updateRequestStatus(id, "Done");
+    expect(await updateRequestStatus(id, "In Progress")).toBeUndefined();
+    expect(await updateRequestStatus(id, "Done")).toBeUndefined();
+    expect((await getRequest(id))?.status).toBe("Done");
   });
 
-  it("returns undefined for an unknown id", () => {
-    expect(updateRequestStatus("no-such-id", "Done")).toBeUndefined();
-  });
-
-  it("returns a copy that callers cannot use to change the store", () => {
-    const { id } = createRequest(valid);
-    updateRequestStatus(id, "In Progress")!.status = "Open";
-    expect(getRequest(id)?.status).toBe("In Progress");
+  it("returns undefined for an unknown id", async () => {
+    expect(await updateRequestStatus("no-such-id", "Done")).toBeUndefined();
   });
 });
