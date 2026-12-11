@@ -40,7 +40,7 @@ export async function submitRequest(
     };
   }
 
-  createRequest(result.data);
+  await createRequest(result.data);
   revalidatePath("/requests");
   redirect("/requests");
 }

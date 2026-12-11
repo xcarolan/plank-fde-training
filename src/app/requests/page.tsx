@@ -34,10 +34,10 @@ export default function RequestsPage() {
 }
 
 async function RequestsList() {
-  // The list lives in server memory, so read it per request, not at build time.
+  // The list changes as people submit, so read it per request, not at build time.
   await connection();
   // Ask for one extra to learn whether there are more than a page's worth.
-  const newest = listRequests({ limit: PAGE_SIZE + 1 });
+  const newest = await listRequests({ limit: PAGE_SIZE + 1 });
   const requests = newest.slice(0, PAGE_SIZE);
   const hasMore = newest.length > PAGE_SIZE;
 
