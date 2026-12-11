@@ -86,4 +86,23 @@ describe("query", () => {
       { n: 0 },
     ]);
   });
+
+  it("falls back to memory when the disk can't be written", async () => {
+    const { mkdtempSync, chmodSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = mkdtempSync(join(tmpdir(), "workbot-ro-"));
+    chmodSync(dir, 0o555);
+    const cwd = process.cwd();
+    process.chdir(dir);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { query } = await load("");
+      expect(await query("select 1 as n")).toEqual([{ n: 1 }]);
+    } finally {
+      process.chdir(cwd);
+      chmodSync(dir, 0o755);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

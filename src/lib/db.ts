@@ -25,8 +25,16 @@ async function connect(): Promise<Run> {
     // memory:// keeps the database in memory (tests); otherwise it lives on disk.
     let dataDir = "memory://";
     if (!url.startsWith("memory://")) {
-      dataDir = ".data/pg";
-      await mkdir(".data", { recursive: true });
+      try {
+        await mkdir(".data", { recursive: true });
+        dataDir = ".data/pg";
+      } catch (error) {
+        // A read-only filesystem (a serverless host): data won't survive a restart.
+        console.warn(
+          "Can't write .data/pg, using an in-memory database",
+          error,
+        );
+      }
     }
     const pglite = new PGlite(dataDir);
     run = async (text, params) =>
