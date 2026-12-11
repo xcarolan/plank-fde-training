@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "site"
+allowBuilds:
+  sharp: false
+  unrs-resolver: false

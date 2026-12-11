@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Separate workspace package with its own tooling.
+    "site/**",
   ]),
 ]);
 
