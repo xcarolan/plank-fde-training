@@ -47,8 +47,10 @@ export const STATUS_TRANSITIONS: Record<Status, readonly Status[]> = {
 };
 
 /** A request as stored: the validated fields plus what the app assigns. */
-export type WorkRequest = RequestInput & {
-  id: string;
-  status: Status;
-  createdAt: Date;
-};
+export const workRequestSchema = requestSchema.extend({
+  id: z.uuid(),
+  status: z.enum(STATUSES),
+  createdAt: z.date(),
+});
+
+export type WorkRequest = z.infer<typeof workRequestSchema>;

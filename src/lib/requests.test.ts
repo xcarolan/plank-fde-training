@@ -257,3 +257,14 @@ describe("listRequests filters", () => {
     ]);
   });
 });
+
+describe("rows read from the database", () => {
+  it("are checked against the WorkRequest schema", async () => {
+    const [{ id }] = await query<{ id: string }>(
+      `insert into requests (title, team, priority)
+       values ('Odd one', 'Marketing', 'Normal') returning id`,
+    );
+    await expect(getRequest(id)).rejects.toThrow(ZodError);
+    await expect(listRequests()).rejects.toThrow(ZodError);
+  });
+});

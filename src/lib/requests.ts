@@ -3,20 +3,28 @@ import {
   requestSchema,
   STATUS_TRANSITIONS,
   STATUSES,
+  workRequestSchema,
   type Status,
   type WorkRequest,
 } from "@/lib/request-model";
+
+// Every row read from the database goes through the schema, so a row that
+// doesn't match the model fails here rather than deep inside a page.
+const parseRows = (rows: unknown[]): WorkRequest[] =>
+  rows.map((row) => workRequestSchema.parse(row));
 
 const COLUMNS = `id, title, details, team, priority, status, created_at as "createdAt"`;
 
 /** Validates the input and stores a new Open request. Throws a ZodError if the input is invalid. */
 export async function createRequest(input: unknown): Promise<WorkRequest> {
   const { title, details, team, priority } = requestSchema.parse(input);
-  const [request] = await query<WorkRequest>(
-    `insert into requests (title, details, team, priority)
+  const [request] = parseRows(
+    await query(
+      `insert into requests (title, details, team, priority)
      values ($1, $2, $3, $4)
      returning ${COLUMNS}`,
-    [title, details, team, priority],
+      [title, details, team, priority],
+    ),
   );
   return request;
 }
@@ -35,13 +43,15 @@ export async function listRequests({
   status?: Status;
 } = {}): Promise<WorkRequest[]> {
   // A null filter or limit means "any".
-  return query<WorkRequest>(
-    `select ${COLUMNS} from requests
+  return parseRows(
+    await query(
+      `select ${COLUMNS} from requests
      where ($1::text is null or team = $1)
        and ($2::text is null or status = $2)
      order by created_at desc, seq desc
      limit $3::int`,
-    [team ?? null, status ?? null, limit ?? null],
+      [team ?? null, status ?? null, limit ?? null],
+    ),
   );
 }
 
@@ -51,9 +61,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function getRequest(id: string): Promise<WorkRequest | undefined> {
   // The id column is a uuid, so anything else can't match (and would make the query fail).
   if (!UUID.test(id)) return undefined;
-  const [request] = await query<WorkRequest>(
-    `select ${COLUMNS} from requests where id = $1`,
-    [id],
+  const [request] = parseRows(
+    await query(`select ${COLUMNS} from requests where id = $1`, [id]),
   );
   return request;
 }
@@ -72,11 +81,13 @@ export async function updateRequestStatus(
     return undefined;
   }
   // Match on the status we checked, so a concurrent change can't be overwritten.
-  const [updated] = await query<WorkRequest>(
-    `update requests set status = $2
+  const [updated] = parseRows(
+    await query(
+      `update requests set status = $2
      where id = $1 and status = $3
      returning ${COLUMNS}`,
-    [id, status, request.status],
+      [id, status, request.status],
+    ),
   );
   return updated;
 }
