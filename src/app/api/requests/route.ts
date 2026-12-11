@@ -16,7 +16,9 @@ export async function GET(request: Request) {
   if (!result.success) return invalid(result.error);
 
   return Response.json({
-    requests: listRequests({ limit: result.data.limit }).map(toResponse),
+    requests: (await listRequests({ limit: result.data.limit })).map(
+      toResponse,
+    ),
   } satisfies GetResponse);
 }
 
@@ -53,7 +55,7 @@ export async function POST(request: Request) {
   if (!result.success) return invalid(result.error);
 
   return Response.json(
-    toResponse(createRequest(result.data)) satisfies PostResponse,
+    toResponse(await createRequest(result.data)) satisfies PostResponse,
     { status: 201 },
   );
 }

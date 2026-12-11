@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { query } from "@/lib/db";
 import { submitRequest } from "@/app/requests/actions";
 import { listRequests } from "@/lib/requests";
 
@@ -12,9 +13,9 @@ function form(fields: Record<string, string>) {
 // revalidatePath needs a running Next.js request; record the call instead.
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.mocked(revalidatePath).mockClear();
-  delete (globalThis as { __workbotRequests?: unknown }).__workbotRequests;
+  await query("delete from requests");
 });
 
 describe("submitRequest", () => {
@@ -33,7 +34,7 @@ describe("submitRequest", () => {
       team: undefined,
       priority: undefined,
     });
-    expect(listRequests()).toEqual([]);
+    expect(await listRequests()).toEqual([]);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -67,7 +68,7 @@ describe("submitRequest", () => {
       digest: expect.stringMatching(/;\/requests;/),
     });
     expect(revalidatePath).toHaveBeenCalledWith("/requests");
-    expect(listRequests()).toMatchObject([
+    expect(await listRequests()).toMatchObject([
       {
         title: "Guest wifi password rotation",
         team: "Support",

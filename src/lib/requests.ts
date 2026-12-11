@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { query } from "@/lib/db";
 
 // The lists the intake form's selects are filled from.
 export const TEAMS = ["Operations", "Support", "Finance"] as const;
@@ -45,45 +46,42 @@ export type WorkRequest = RequestInput & {
   createdAt: Date;
 };
 
-// Kept on globalThis so every module instance (and dev hot reloads) share one list.
-const store = globalThis as typeof globalThis & {
-  __workbotRequests?: WorkRequest[];
-};
-
-function requests(): WorkRequest[] {
-  store.__workbotRequests ??= [];
-  return store.__workbotRequests;
-}
+const COLUMNS = `id, title, details, team, priority, status, created_at as "createdAt"`;
 
 /** Validates the input and stores a new Open request. Throws a ZodError if the input is invalid. */
-export function createRequest(input: unknown): WorkRequest {
-  const request: WorkRequest = {
-    ...requestSchema.parse(input),
-    id: crypto.randomUUID(),
-    status: "Open",
-    createdAt: new Date(),
-  };
-  requests().unshift(request);
-  return structuredClone(request);
+export async function createRequest(input: unknown): Promise<WorkRequest> {
+  const { title, details, team, priority } = requestSchema.parse(input);
+  const [request] = await query<WorkRequest>(
+    `insert into requests (title, details, team, priority)
+     values ($1, $2, $3, $4)
+     returning ${COLUMNS}`,
+    [title, details, team, priority],
+  );
+  return request;
 }
 
-/**
- * Requests, newest first; at most `limit` of them when it is given. Returns
- * copies, so callers cannot change the store, and copies only what it returns.
- */
-export function listRequests({
-  limit,
-}: { limit?: number } = {}): WorkRequest[] {
-  const all = requests();
-  return structuredClone(limit === undefined ? all : all.slice(0, limit));
+/** Requests, newest first; at most `limit` of them when it is given. */
+export async function listRequests({ limit }: { limit?: number } = {}): Promise<
+  WorkRequest[]
+> {
+  // A null limit means no limit.
+  return query<WorkRequest>(
+    `select ${COLUMNS} from requests
+     order by created_at desc, seq desc
+     limit $1::int`,
+    [limit ?? null],
+  );
 }
 
 /** How many requests have each status, including statuses with none. */
-export function countRequestsByStatus(): Record<Status, number> {
+export async function countRequestsByStatus(): Promise<Record<Status, number>> {
   const counts = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<
     Status,
     number
   >;
-  for (const request of requests()) counts[request.status]++;
+  const rows = await query<{ status: Status; count: number }>(
+    `select status, count(*)::int as count from requests group by status`,
+  );
+  for (const { status, count } of rows) counts[status] = count;
   return counts;
 }
