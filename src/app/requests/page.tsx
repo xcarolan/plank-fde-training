@@ -40,11 +40,11 @@ async function RequestsList({
   searchParams: PageProps<"/requests">["searchParams"];
 }) {
   // Reading the query waits for a real request, so the list (which lives in
-  // server memory) is read per request, not at build time.
+  // the database) is read per request, not at build time.
   const filters = parseRequestFilters(await searchParams);
   const filtered = filters.team !== undefined || filters.status !== undefined;
   // Ask for one extra to learn whether there are more than a page's worth.
-  const newest = listRequests({ ...filters, limit: PAGE_SIZE + 1 });
+  const newest = await listRequests({ ...filters, limit: PAGE_SIZE + 1 });
   const requests = newest.slice(0, PAGE_SIZE);
   const hasMore = newest.length > PAGE_SIZE;
 

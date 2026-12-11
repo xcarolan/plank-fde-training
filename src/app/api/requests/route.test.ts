@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { query } from "@/lib/db";
 import { z } from "zod";
 import { GET, POST } from "@/app/api/requests/route";
 import {
@@ -30,8 +31,8 @@ const valid = {
   team: "Finance",
 };
 
-beforeEach(() => {
-  delete (globalThis as { __workbotRequests?: unknown }).__workbotRequests;
+beforeEach(async () => {
+  await query("TRUNCATE requests");
 });
 
 describe("POST /api/requests", () => {
