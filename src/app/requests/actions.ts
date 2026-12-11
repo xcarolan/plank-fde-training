@@ -3,6 +3,7 @@
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { track } from "@/lib/analytics";
 import {
   createRequest,
   DETAILS_MAX,
@@ -36,13 +37,22 @@ export async function submitRequest(
 
   const result = requestSchema.safeParse(input);
   if (!result.success) {
+    const errors = z.flattenError(result.error).fieldErrors;
+    // Field names only, never what was typed.
+    await track("intake_failed", {
+      fields: Object.keys(errors).sort().join(","),
+    });
     return {
-      errors: z.flattenError(result.error).fieldErrors,
+      errors,
       values: echoValues(input),
     };
   }
 
   await createRequest(result.data);
+  await track("request_created", {
+    team: result.data.team,
+    priority: result.data.priority,
+  });
   revalidatePath("/requests");
   redirect("/requests");
 }

@@ -10,6 +10,9 @@ export const config = {
   // The database MCP server's connection. Point it at a read-only role for
   // a hard guarantee; by default it shares the app's database.
   mcpDatabaseUrl: process.env.MCP_DATABASE_URL || databaseUrl,
+  // PostHog project API key. Unset means analytics events are not sent.
+  posthogKey: process.env.POSTHOG_KEY || "",
+  posthogHost: process.env.POSTHOG_HOST || "https://us.i.posthog.com",
   // True under `next dev`, where content files can change while the server runs.
   dev: process.env.NODE_ENV === "development",
 };

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { RequestFilterLinks } from "@/components/request-filters";
 import { RequestsTable } from "@/components/requests-table";
 import { SiteHeader } from "@/components/site-header";
+import { Track } from "@/components/track";
 import { buttonVariants } from "@/components/ui/button";
 import { parseRequestFilters } from "@/lib/request-filters";
 import { listRequests } from "@/lib/requests";
@@ -30,6 +31,7 @@ export default function RequestsPage({ searchParams }: PageProps<"/requests">) {
           <RequestsList searchParams={searchParams} />
         </Suspense>
       </main>
+      <Track event="requests_viewed" />
     </>
   );
 }
