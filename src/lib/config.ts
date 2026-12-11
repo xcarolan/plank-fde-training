@@ -7,8 +7,8 @@ export const config = {
   // A postgres:// URL uses that server. Anything else is a PGlite data
   // directory, and unset means an in-memory database that starts empty.
   databaseUrl,
-  // The database MCP server's connection. Point it at a read-only role for
-  // a hard guarantee; by default it shares the app's database.
+  // The database MCP server's connection. On Postgres it must be a login that
+  // can only read; the server refuses to start with one that can write.
   mcpDatabaseUrl: process.env.MCP_DATABASE_URL || databaseUrl,
   // PostHog project API key. Unset means analytics events are not sent.
   posthogKey: process.env.POSTHOG_KEY || "",

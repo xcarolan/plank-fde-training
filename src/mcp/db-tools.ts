@@ -75,11 +75,15 @@ export async function describeTable(db: ReadOnlyDb, table: string) {
   };
 }
 
-/** Runs one read-only statement and returns at most MAX_ROWS of its rows. */
+/**
+ * Runs one read-only statement and returns at most MAX_ROWS of its rows. One
+ * extra row is fetched to tell whether there were more; the rest are never
+ * loaded.
+ */
 export async function runQuery(db: ReadOnlyDb, sql: string) {
-  const rows: Row[] = await db.run(sql);
+  const rows: Row[] = await db.firstRows(sql, MAX_ROWS + 1);
   return {
-    rowCount: rows.length,
+    rowCount: Math.min(rows.length, MAX_ROWS),
     rows: rows.slice(0, MAX_ROWS),
     truncated: rows.length > MAX_ROWS,
   };

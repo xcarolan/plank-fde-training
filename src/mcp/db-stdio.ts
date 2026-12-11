@@ -4,11 +4,22 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { config } from "@/lib/config";
 import { createDbServer } from "@/mcp/db-server";
-import { openReadOnlyDb } from "@/mcp/read-only-db";
+import { isPostgresUrl } from "@/lib/db";
+import { loginProblem, openReadOnlyDb } from "@/mcp/read-only-db";
 
 // The project compiles .ts as CommonJS, which has no top-level await.
 async function main() {
   const db = await openReadOnlyDb(config.mcpDatabaseUrl);
+  // On Postgres, refuse a login that could write, such as the app's own
+  // DATABASE_URL login when MCP_DATABASE_URL isn't set. (A PGlite snapshot
+  // is a private copy, so its built-in superuser can't harm the app's data.)
+  if (isPostgresUrl(config.mcpDatabaseUrl)) {
+    const problem = await loginProblem(db);
+    if (problem) {
+      await db.close().catch(() => {});
+      throw new Error(problem);
+    }
+  }
   const server = createDbServer(db);
 
   // A client exiting can fire more than one of these; close only once.

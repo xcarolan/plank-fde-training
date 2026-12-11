@@ -100,7 +100,7 @@ describe("query", () => {
       sql: "SELECT n FROM generate_series(1, 150) AS n",
     });
     const body = JSON.parse(result.text);
-    expect(body).toMatchObject({ rowCount: 150, truncated: true });
+    expect(body).toMatchObject({ rowCount: MAX_ROWS, truncated: true });
     expect(body.rows).toHaveLength(MAX_ROWS);
   });
 
