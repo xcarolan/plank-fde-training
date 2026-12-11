@@ -67,16 +67,27 @@ export async function createRequest(input: unknown): Promise<WorkRequest> {
   return request;
 }
 
-/** Requests, newest first; at most `limit` of them when it is given. */
-export async function listRequests({ limit }: { limit?: number } = {}): Promise<
-  WorkRequest[]
-> {
-  // A null limit means no limit.
+/**
+ * Requests, newest first, optionally only those for one team and/or with one
+ * status, and at most `limit` of them when it is given.
+ */
+export async function listRequests({
+  limit,
+  team,
+  status,
+}: {
+  limit?: number;
+  team?: WorkRequest["team"];
+  status?: Status;
+} = {}): Promise<WorkRequest[]> {
+  // A null filter or limit means "any".
   return query<WorkRequest>(
     `select ${COLUMNS} from requests
+     where ($1::text is null or team = $1)
+       and ($2::text is null or status = $2)
      order by created_at desc, seq desc
-     limit $1::int`,
-    [limit ?? null],
+     limit $3::int`,
+    [team ?? null, status ?? null, limit ?? null],
   );
 }
 

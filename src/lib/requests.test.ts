@@ -10,6 +10,7 @@ import {
   STATUS_TRANSITIONS,
   STATUSES,
   updateRequestStatus,
+  type WorkRequest,
 } from "@/lib/requests";
 
 const valid = {
@@ -216,5 +217,41 @@ describe("updateRequestStatus", () => {
 
   it("returns undefined for an unknown id", async () => {
     expect(await updateRequestStatus("no-such-id", "Done")).toBeUndefined();
+  });
+});
+
+describe("listRequests filters", () => {
+  async function seed() {
+    await createRequest({ ...valid, title: "A", team: "Support" });
+    await createRequest({ ...valid, title: "B", team: "Finance" });
+    const c = await createRequest({ ...valid, title: "C", team: "Support" });
+    await updateRequestStatus(c.id, "Done");
+  }
+
+  const titles = (requests: WorkRequest[]) => requests.map((r) => r.title);
+
+  it("filters by team, newest first", async () => {
+    await seed();
+    expect(titles(await listRequests({ team: "Support" }))).toEqual(["C", "A"]);
+  });
+
+  it("filters by status", async () => {
+    await seed();
+    expect(titles(await listRequests({ status: "Open" }))).toEqual(["B", "A"]);
+  });
+
+  it("combines team and status", async () => {
+    await seed();
+    expect(
+      titles(await listRequests({ team: "Support", status: "Done" })),
+    ).toEqual(["C"]);
+    expect(await listRequests({ team: "Finance", status: "Done" })).toEqual([]);
+  });
+
+  it("applies the limit after filtering", async () => {
+    await seed();
+    expect(titles(await listRequests({ team: "Support", limit: 1 }))).toEqual([
+      "C",
+    ]);
   });
 });

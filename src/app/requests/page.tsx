@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
 import { Suspense } from "react";
+import { RequestFilterLinks } from "@/components/request-filters";
 import { RequestsTable } from "@/components/requests-table";
 import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
+import { parseRequestFilters } from "@/lib/request-filters";
 import { listRequests } from "@/lib/requests";
 
 export const metadata: Metadata = { title: "Requests" };
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "Requests" };
 // The list shows this many of the newest requests.
 const PAGE_SIZE = 50;
 
-export default function RequestsPage() {
+export default function RequestsPage({ searchParams }: PageProps<"/requests">) {
   return (
     <>
       <SiteHeader />
@@ -26,20 +27,43 @@ export default function RequestsPage() {
         <Suspense
           fallback={<p className="text-sm text-muted-foreground">Loading…</p>}
         >
-          <RequestsList />
+          <RequestsList searchParams={searchParams} />
         </Suspense>
       </main>
     </>
   );
 }
 
-async function RequestsList() {
-  // The list changes as people submit, so read it per request, not at build time.
-  await connection();
+async function RequestsList({
+  searchParams,
+}: {
+  searchParams: PageProps<"/requests">["searchParams"];
+}) {
+  // Reading the query waits for a real request, so the list is read per
+  // request, not at build time.
+  const filters = parseRequestFilters(await searchParams);
+  const filtered = filters.team !== undefined || filters.status !== undefined;
   // Ask for one extra to learn whether there are more than a page's worth.
-  const newest = await listRequests({ limit: PAGE_SIZE + 1 });
+  const newest = await listRequests({ ...filters, limit: PAGE_SIZE + 1 });
   const requests = newest.slice(0, PAGE_SIZE);
   const hasMore = newest.length > PAGE_SIZE;
+
+  if (requests.length === 0 && filtered) {
+    return (
+      <>
+        <RequestFilterLinks filters={filters} />
+        <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed px-6 py-16 text-center">
+          <p className="font-medium">No requests match these filters</p>
+          <Link
+            href="/requests"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            Clear filters
+          </Link>
+        </div>
+      </>
+    );
+  }
 
   if (requests.length === 0) {
     return (
@@ -60,10 +84,12 @@ async function RequestsList() {
 
   return (
     <>
+      <RequestFilterLinks filters={filters} />
       <RequestsTable requests={requests} />
       {hasMore && (
         <p className="mt-4 text-sm text-muted-foreground">
-          Showing the {PAGE_SIZE} newest requests.
+          Showing the {PAGE_SIZE} newest {filtered ? "matching " : ""}
+          requests.
         </p>
       )}
     </>
