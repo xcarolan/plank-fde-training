@@ -38,4 +38,10 @@ describe("RequestsTable", () => {
     expect(markup).toMatch(/data-slot="badge"[^>]*>High</);
     expect(markup).toMatch(/data-slot="badge"[^>]*>Open</);
   });
+
+  it("links each title to its detail page", () => {
+    expect(markup).toMatch(
+      /<a[^>]*href="\/requests\/Refund for order 4411"[^>]*>Refund for order 4411<\/a>/,
+    );
+  });
 });
