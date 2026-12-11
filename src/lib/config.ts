@@ -13,6 +13,12 @@ export const config = {
   // PostHog project API key. Unset means analytics events are not sent.
   posthogKey: process.env.POSTHOG_KEY || "",
   posthogHost: process.env.POSTHOG_HOST || "https://us.i.posthog.com",
+  // For the PostHog MCP server, which reads events back: the app host (not
+  // the ingestion host), a personal API key with read scopes, and the
+  // project id. Unset key or project means the server's tools explain that.
+  posthogApiHost: process.env.POSTHOG_API_HOST || "https://us.posthog.com",
+  posthogPersonalApiKey: process.env.POSTHOG_PERSONAL_API_KEY || "",
+  posthogProjectId: process.env.POSTHOG_PROJECT_ID || "",
   // True under `next dev`, where content files can change while the server runs.
   dev: process.env.NODE_ENV === "development",
 };

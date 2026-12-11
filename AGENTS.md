@@ -37,6 +37,7 @@ WorkBot is a Next.js (App Router) web app, scaffolded from the course template a
 - Reviewer agents used by `/pr-review`: `bug-hunter`, `performance-reviewer`, `security-reviewer` (`.claude/agents/`).
 - Hook: `.claude/settings.json` runs Prettier on every file Claude edits or writes (PostToolUse on `Edit|Write`).
 - MCP server: `workbot-db` in `.mcp.json` (`npm run mcp:db` by hand) gives read-only access to the database over stdio. Tools `query`, `schema` and `describe-table`, and the resource `db://tables`. Every statement runs alone in a read-only transaction that is rolled back. It connects with `MCP_DATABASE_URL` if set (use a read-only role), otherwise `DATABASE_URL`. An in-memory database is private to each process, so point it at Postgres or a PGlite directory to see the app's data.
+- MCP server: `workbot-posthog` in `.mcp.json` (`npm run mcp:posthog` by hand) reads analytics back from PostHog: `get-events`, `get-event-definitions` and `check-event-fired` (use it after triggering a funnel event to confirm it arrived). It needs `POSTHOG_PERSONAL_API_KEY` (a personal API key with read scopes only) and `POSTHOG_PROJECT_ID`, from the environment or `.env.local`; `POSTHOG_API_HOST` defaults to `https://us.posthog.com`.
 
 ## Conventions
 

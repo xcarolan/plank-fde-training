@@ -1,0 +1,72 @@
+import { z } from "zod";
+import type { HogQLResult, PostHogClient } from "@/mcp/posthog-client";
+
+/**
+ * Event names are pasted into HogQL as a string literal, so only characters
+ * that can't end or escape the literal are allowed. That covers our funnel
+ * events (`intake_viewed`) and PostHog's own (`$pageview`).
+ */
+export const eventName = z
+  .string()
+  .regex(/^[A-Za-z0-9_$.:-]{1,128}$/, "Use letters, digits and _ $ . : - only");
+
+/** Turns HogQL's column list and row arrays into objects. */
+export function rowsToObjects({ columns, results }: HogQLResult) {
+  return results.map((row) =>
+    Object.fromEntries(columns.map((column, i) => [column, row[i]])),
+  );
+}
+
+/** Recent occurrences of one event, newest first. */
+export async function getEvents(
+  client: PostHogClient,
+  { event, hours, limit }: { event: string; hours: number; limit: number },
+) {
+  const rows = rowsToObjects(
+    await client.hogql(
+      `SELECT event, timestamp, distinct_id, properties FROM events
+       WHERE event = '${eventName.parse(event)}'
+         AND timestamp > now() - INTERVAL ${hours} HOUR
+       ORDER BY timestamp DESC
+       LIMIT ${limit}`,
+    ),
+  );
+  return rows.map((row) => ({
+    ...row,
+    // HogQL can return properties as a JSON string.
+    properties:
+      typeof row.properties === "string"
+        ? safeJson(row.properties)
+        : row.properties,
+  }));
+}
+
+/** Whether an event arrived in the last `minutes`, how often, and when last. */
+export async function checkEventFired(
+  client: PostHogClient,
+  { event, minutes }: { event: string; minutes: number },
+) {
+  const [row] = rowsToObjects(
+    await client.hogql(
+      `SELECT count() AS count, max(timestamp) AS last_seen FROM events
+       WHERE event = '${eventName.parse(event)}'
+         AND timestamp > now() - INTERVAL ${minutes} MINUTE`,
+    ),
+  );
+  const count = Number(row?.count ?? 0);
+  return {
+    event,
+    windowMinutes: minutes,
+    fired: count > 0,
+    count,
+    lastSeen: count > 0 ? (row?.last_seen ?? null) : null,
+  };
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
