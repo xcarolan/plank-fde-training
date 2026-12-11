@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { submitRequest } from "@/app/requests/actions";
-import { trackPageView } from "@/app/track-actions";
+import { POST as trackRoute } from "@/app/api/track/route";
 import { query } from "@/lib/db";
 
 // The funnel events these actions send, checked end to end down to the
@@ -20,9 +20,7 @@ vi.mock("@/lib/config", async (original) => {
   const { config } = await original<typeof import("@/lib/config")>();
   return { config: { ...config, posthogKey: "phc_test" } };
 });
-const fetchMock = vi.fn(
-  async (_url: string, _init?: RequestInit) => new Response("{}"),
-);
+const fetchMock = vi.fn<typeof fetch>(async () => new Response("{}"));
 vi.stubGlobal("fetch", fetchMock);
 
 async function posted() {
@@ -74,17 +72,34 @@ describe("funnel events from the intake actions", () => {
     expect(body).not.toContain("Nope");
   });
 
-  it("sends the page views", async () => {
-    await trackPageView("requests_viewed");
-    await trackPageView("intake_viewed");
+  const pageView = (body: unknown) =>
+    trackRoute(
+      new Request("http://localhost/api/track", {
+        method: "POST",
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      }),
+    );
+
+  it("sends the page views posted to /api/track", async () => {
+    expect((await pageView({ event: "requests_viewed" })).status).toBe(204);
+    expect((await pageView({ event: "intake_viewed" })).status).toBe(204);
     const events = (await posted()).map((b) => JSON.parse(b).event);
     expect(events).toEqual(["requests_viewed", "intake_viewed"]);
   });
 
-  it("ignores page-view events it doesn't know", async () => {
-    await trackPageView("request_created");
-    await trackPageView("anything");
-    await trackPageView({ event: "intake_viewed" });
+  it.each([
+    ["a funnel event that isn't a page view", { event: "request_created" }],
+    ["an unknown event", { event: "anything" }],
+    ["a bare string", "intake_viewed"],
+    ["broken JSON", "{"],
+  ])("rejects %s with 400 and sends nothing", async (_label, body) => {
+    expect((await pageView(body)).status).toBe(400);
+    expect(await posted()).toEqual([]);
+  });
+
+  it("rejects an oversized body with 413", async () => {
+    const big = { event: "intake_viewed", pad: "x".repeat(1000) };
+    expect((await pageView(big)).status).toBe(413);
     expect(await posted()).toEqual([]);
   });
 });

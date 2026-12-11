@@ -22,9 +22,8 @@ const settings = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/config", () => ({ config: settings }));
 
-const fetchMock = vi.fn(
-  async (_url: string, _init?: RequestInit) =>
-    new Response("{}", { status: 200 }),
+const fetchMock = vi.fn<typeof fetch>(
+  async () => new Response("{}", { status: 200 }),
 );
 vi.stubGlobal("fetch", fetchMock);
 
