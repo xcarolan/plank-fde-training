@@ -6,7 +6,7 @@ type Row = Record<string, unknown>;
 type Runner = (text: string, params: readonly unknown[]) => Promise<Row[]>;
 
 // Run once per database, before the first query. Safe to run again.
-const SCHEMA = `
+export const SCHEMA = `
   CREATE TABLE IF NOT EXISTS requests (
     seq        bigserial   NOT NULL,
     id         text        PRIMARY KEY,
