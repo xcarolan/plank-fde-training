@@ -6,7 +6,8 @@ import {
   type PostResponse,
   type RequestResponse,
 } from "@/app/api/requests/types";
-import { createRequest, listRequests, type WorkRequest } from "@/lib/requests";
+import { createRequest, listRequests } from "@/lib/requests";
+import type { WorkRequest } from "@/lib/request-model";
 
 // GET /api/requests?limit=50: the newest requests, newest first.
 export async function GET(request: Request) {

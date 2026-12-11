@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import type { WorkRequest } from "@/lib/requests";
+import type { WorkRequest } from "@/lib/request-model";
 
 const priorityClass: Record<WorkRequest["priority"], string> = {
   Low: "",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { STATUSES, TEAMS } from "@/lib/requests";
+import { STATUSES, TEAMS } from "@/lib/request-model";
 
 // Each filter is either a known value or absent. Anything else in the query
 // (an unknown team, a repeated key, a typo) is ignored rather than an error,

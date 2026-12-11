@@ -10,7 +10,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { countRequestsByStatus, listRequests, STATUSES } from "@/lib/requests";
+import { countRequestsByStatus, listRequests } from "@/lib/requests";
+import { STATUSES } from "@/lib/request-model";
 
 export const metadata: Metadata = { title: "Admin" };
 

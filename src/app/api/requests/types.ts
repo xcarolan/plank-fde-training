@@ -6,7 +6,7 @@ import {
   STATUSES,
   TEAMS,
   TITLE_MAX,
-} from "@/lib/requests";
+} from "@/lib/request-model";
 
 /** A request as the API returns it: `createdAt` is an ISO 8601 string. */
 export const requestResponseSchema = z.strictObject({

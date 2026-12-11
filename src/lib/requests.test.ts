@@ -6,12 +6,14 @@ import {
   createRequest,
   getRequest,
   listRequests,
+  updateRequestStatus,
+} from "@/lib/requests";
+import {
   requestSchema,
   STATUS_TRANSITIONS,
   STATUSES,
-  updateRequestStatus,
   type WorkRequest,
-} from "@/lib/requests";
+} from "@/lib/request-model";
 
 const valid = {
   title: "Badge printer out of labels",
