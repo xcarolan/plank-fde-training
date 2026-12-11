@@ -1,5 +1,7 @@
+import { mkdir } from "node:fs/promises";
 import postgres from "postgres";
 import { config } from "@/lib/config";
+import { schema } from "@/lib/schema";
 
 type Run = (text: string, params: unknown[]) => Promise<object[]>;
 
@@ -8,19 +10,6 @@ type Run = (text: string, params: unknown[]) => Promise<object[]>;
 const store = globalThis as typeof globalThis & {
   __workbotDb?: Promise<Run>;
 };
-
-const SCHEMA = `
-  create table if not exists requests (
-    id uuid primary key default gen_random_uuid(),
-    seq bigint generated always as identity,
-    title text not null,
-    details text not null default '',
-    team text not null,
-    priority text not null,
-    status text not null default 'Open',
-    created_at timestamptz not null default now()
-  )
-`;
 
 async function connect(): Promise<Run> {
   const url = config.databaseUrl;
@@ -33,19 +22,33 @@ async function connect(): Promise<Run> {
   } else {
     // Loaded only when it is needed, so a real database never pays for it.
     const { PGlite } = await import("@electric-sql/pglite");
-    const pglite = new PGlite();
+    // memory:// keeps the database in memory (tests); otherwise it lives on disk.
+    let dataDir = "memory://";
+    if (!url.startsWith("memory://")) {
+      try {
+        await mkdir(".data", { recursive: true });
+        dataDir = ".data/pg";
+      } catch (error) {
+        // A read-only filesystem (a serverless host): data won't survive a restart.
+        console.warn(
+          "Can't write .data/pg, using an in-memory database",
+          error,
+        );
+      }
+    }
+    const pglite = new PGlite(dataDir);
     run = async (text, params) =>
       (await pglite.query<object>(text, params)).rows;
   }
 
-  await run(SCHEMA, []);
+  for (const statement of schema) await run(statement, []);
   return run;
 }
 
 /**
  * Runs one SQL statement with `$1`, `$2`… parameters and returns its rows.
- * Uses postgres.js for a `postgres://` DATABASE_URL and an embedded PGlite
- * database otherwise.
+ * Uses postgres.js for a `postgres://` DATABASE_URL, an in-memory PGlite for
+ * `memory://`, and an embedded PGlite in `.data/pg` otherwise.
  */
 export async function query<Row extends object = Record<string, unknown>>(
   text: string,

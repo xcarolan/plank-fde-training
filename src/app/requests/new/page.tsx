@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { RequestForm } from "@/components/request-form";
 import { SiteHeader } from "@/components/site-header";
-import { PRIORITIES, TEAMS } from "@/lib/requests";
+import { PRIORITIES, TEAMS } from "@/lib/request-model";
 
 export const metadata: Metadata = { title: "New request" };
 

@@ -8,7 +8,8 @@ import { PriorityBadge, StatusBadge } from "@/components/request-badges";
 import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getRequest, STATUS_TRANSITIONS } from "@/lib/requests";
+import { getRequest } from "@/lib/requests";
+import { STATUS_TRANSITIONS } from "@/lib/request-model";
 
 export const metadata: Metadata = { title: "Request" };
 

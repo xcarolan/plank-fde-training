@@ -3,16 +3,15 @@
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { createRequest, updateRequestStatus } from "@/lib/requests";
 import {
-  createRequest,
   DETAILS_MAX,
   PRIORITIES,
   requestSchema,
   STATUSES,
   TEAMS,
   TITLE_MAX,
-  updateRequestStatus,
-} from "@/lib/requests";
+} from "@/lib/request-model";
 
 type Field = "title" | "details" | "team" | "priority";
 

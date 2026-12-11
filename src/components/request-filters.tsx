@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { type RequestFilters, requestsHref } from "@/lib/request-filters";
-import { STATUSES, TEAMS } from "@/lib/requests";
+import { STATUSES, TEAMS } from "@/lib/request-model";
 import { cn } from "@/lib/utils";
 
 /**

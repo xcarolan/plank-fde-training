@@ -6,12 +6,14 @@ import {
   createRequest,
   getRequest,
   listRequests,
+  updateRequestStatus,
+} from "@/lib/requests";
+import {
   requestSchema,
   STATUS_TRANSITIONS,
   STATUSES,
-  updateRequestStatus,
   type WorkRequest,
-} from "@/lib/requests";
+} from "@/lib/request-model";
 
 const valid = {
   title: "Badge printer out of labels",
@@ -253,5 +255,16 @@ describe("listRequests filters", () => {
     expect(titles(await listRequests({ team: "Support", limit: 1 }))).toEqual([
       "C",
     ]);
+  });
+});
+
+describe("rows read from the database", () => {
+  it("are checked against the WorkRequest schema", async () => {
+    const [{ id }] = await query<{ id: string }>(
+      `insert into requests (title, team, priority)
+       values ('Odd one', 'Marketing', 'Normal') returning id`,
+    );
+    await expect(getRequest(id)).rejects.toThrow(ZodError);
+    await expect(listRequests()).rejects.toThrow(ZodError);
   });
 });

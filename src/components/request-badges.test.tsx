@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PriorityBadge, StatusBadge } from "@/components/request-badges";
-import { PRIORITIES, STATUSES } from "@/lib/requests";
+import { PRIORITIES, STATUSES } from "@/lib/request-model";
 
 describe("PriorityBadge", () => {
   it.each(PRIORITIES)("shows %s as a badge", (priority) => {
