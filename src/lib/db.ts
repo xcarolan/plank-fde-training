@@ -16,12 +16,16 @@ const store = globalThis as typeof globalThis & {
   __workbotDb?: Promise<Connection>;
 };
 
+export function isPostgresUrl(url: string): boolean {
+  return /^postgres(ql)?:\/\//.test(url);
+}
+
 async function connect(): Promise<Connection> {
   const url = config.databaseUrl;
   let run: Run;
   let kind: DatabaseKind;
 
-  if (/^postgres(ql)?:\/\//.test(url)) {
+  if (isPostgresUrl(url)) {
     const sql = postgres(url, { max: 5, connect_timeout: 5 });
     run = (text, params) =>
       sql.unsafe(text, params as never[]) as Promise<object[]>;
