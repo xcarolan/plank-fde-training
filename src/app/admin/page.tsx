@@ -32,10 +32,12 @@ export default function AdminOverviewPage() {
 }
 
 async function OverviewContent() {
-  // Counts and requests live in server memory, so read them per request.
+  // Counts and requests live in the database, so read them per request.
   await connection();
-  const counts = countRequestsByStatus();
-  const latest = listRequests({ limit: LATEST });
+  const [counts, latest] = await Promise.all([
+    countRequestsByStatus(),
+    listRequests({ limit: LATEST }),
+  ]);
 
   return (
     <>

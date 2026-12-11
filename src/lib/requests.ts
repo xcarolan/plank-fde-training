@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { query } from "@/lib/db";
 
 // The lists the intake form's selects are filled from.
 export const TEAMS = ["Operations", "Support", "Finance"] as const;
@@ -52,34 +53,47 @@ export type WorkRequest = RequestInput & {
   createdAt: Date;
 };
 
-// Kept on globalThis so every module instance (and dev hot reloads) share one list.
-const store = globalThis as typeof globalThis & {
-  __workbotRequests?: WorkRequest[];
+type RequestRow = {
+  id: string;
+  title: string;
+  details: string;
+  team: WorkRequest["team"];
+  priority: WorkRequest["priority"];
+  status: Status;
+  created_at: Date;
 };
 
-function requests(): WorkRequest[] {
-  store.__workbotRequests ??= [];
-  return store.__workbotRequests;
+const COLUMNS = "id, title, details, team, priority, status, created_at";
+
+function toRequest(row: RequestRow): WorkRequest {
+  return {
+    id: row.id,
+    title: row.title,
+    details: row.details,
+    team: row.team,
+    priority: row.priority,
+    status: row.status,
+    createdAt: new Date(row.created_at),
+  };
 }
 
 /** Validates the input and stores a new Open request. Throws a ZodError if the input is invalid. */
-export function createRequest(input: unknown): WorkRequest {
-  const request: WorkRequest = {
-    ...requestSchema.parse(input),
-    id: crypto.randomUUID(),
-    status: "Open",
-    createdAt: new Date(),
-  };
-  requests().unshift(request);
-  return structuredClone(request);
+export async function createRequest(input: unknown): Promise<WorkRequest> {
+  const { title, details, team, priority } = requestSchema.parse(input);
+  const [row] = await query<RequestRow>(
+    `INSERT INTO requests (id, title, details, team, priority, status)
+     VALUES ($1, $2, $3, $4, $5, 'Open')
+     RETURNING ${COLUMNS}`,
+    [crypto.randomUUID(), title, details, team, priority],
+  );
+  return toRequest(row);
 }
 
 /**
  * Requests, newest first, optionally only those for one team and/or with one
- * status, and at most `limit` of them when it is given. Returns copies, so
- * callers cannot change the store, and copies only what it returns.
+ * status, and at most `limit` of them when it is given.
  */
-export function listRequests({
+export async function listRequests({
   limit,
   team,
   status,
@@ -87,47 +101,57 @@ export function listRequests({
   limit?: number;
   team?: WorkRequest["team"];
   status?: Status;
-} = {}): WorkRequest[] {
-  // Stop at the limit, so the cost follows the page size, not the store size.
-  const matching: WorkRequest[] = [];
-  for (const r of requests()) {
-    if (limit !== undefined && matching.length >= limit) break;
-    if (team !== undefined && r.team !== team) continue;
-    if (status !== undefined && r.status !== status) continue;
-    matching.push(r);
-  }
-  return structuredClone(matching);
+} = {}): Promise<WorkRequest[]> {
+  const rows = await query<RequestRow>(
+    `SELECT ${COLUMNS} FROM requests
+     WHERE ($1::text IS NULL OR team = $1)
+       AND ($2::text IS NULL OR status = $2)
+     ORDER BY seq DESC
+     LIMIT $3`,
+    // A null LIMIT means no limit.
+    [team ?? null, status ?? null, limit ?? null],
+  );
+  return rows.map(toRequest);
 }
 
-/** The request with this id, or undefined if there is none. Returns a copy. */
-export function getRequest(id: string): WorkRequest | undefined {
-  const request = requests().find((r) => r.id === id);
-  return request && structuredClone(request);
+/** The request with this id, or undefined if there is none. */
+export async function getRequest(id: string): Promise<WorkRequest | undefined> {
+  const [row] = await query<RequestRow>(
+    `SELECT ${COLUMNS} FROM requests WHERE id = $1`,
+    [id],
+  );
+  return row && toRequest(row);
 }
 
 /**
- * Moves a request to `status` if its current status allows it. Returns a copy
- * of the updated request, or undefined if there is no such request or the
- * move isn't allowed.
+ * Moves a request to `status` if its current status allows it. Returns the
+ * updated request, or undefined if there is no such request or the move isn't
+ * allowed.
  */
-export function updateRequestStatus(
+export async function updateRequestStatus(
   id: string,
   status: Status,
-): WorkRequest | undefined {
-  const request = requests().find((r) => r.id === id);
-  if (!request || !STATUS_TRANSITIONS[request.status].includes(status)) {
-    return undefined;
-  }
-  request.status = status;
-  return structuredClone(request);
+): Promise<WorkRequest | undefined> {
+  // The statuses a request may move to `status` from.
+  const from = STATUSES.filter((s) => STATUS_TRANSITIONS[s].includes(status));
+  const [row] = await query<RequestRow>(
+    `UPDATE requests SET status = $2
+     WHERE id = $1 AND status = ANY($3::text[])
+     RETURNING ${COLUMNS}`,
+    [id, status, from],
+  );
+  return row && toRequest(row);
 }
 
 /** How many requests have each status, including statuses with none. */
-export function countRequestsByStatus(): Record<Status, number> {
+export async function countRequestsByStatus(): Promise<Record<Status, number>> {
   const counts = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<
     Status,
     number
   >;
-  for (const request of requests()) counts[request.status]++;
+  const rows = await query<{ status: Status; count: number }>(
+    "SELECT status, count(*)::int AS count FROM requests GROUP BY status",
+  );
+  for (const { status, count } of rows) counts[status] = count;
   return counts;
 }
