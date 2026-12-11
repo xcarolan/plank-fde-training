@@ -24,17 +24,40 @@ export function isPostgresUrl(url: string): boolean {
   return /^postgres(ql)?:\/\//.test(url);
 }
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1", ""]);
+
+/**
+ * The TLS setting for a postgres:// URL. An `sslmode` in the URL wins; a local
+ * server needs none; any other host must use TLS.
+ */
+export function sslFor(url: string): "require" | false | undefined {
+  const { hostname, searchParams } = new URL(url);
+  if (searchParams.has("sslmode")) return undefined;
+  return LOCAL_HOSTS.has(hostname) ? false : "require";
+}
+
+// Several instances starting at once could race on CREATE … IF NOT EXISTS, so
+// the schema runs under a transaction-scoped lock. The number is arbitrary.
+const SCHEMA_LOCK = "SELECT pg_advisory_xact_lock(7342001)";
+
 async function connect(url: string): Promise<Runner> {
   if (isPostgresUrl(url)) {
     const { default: postgres } = await import("postgres");
     const sql: Sql = postgres(url, {
-      max: 10,
+      // A few connections per instance, released when idle, so many server
+      // instances don't use up the database's connection slots.
+      max: 3,
+      idle_timeout: 20,
       // Fail fast when the server is unreachable, so health checks answer.
       connect_timeout: 5,
+      ssl: sslFor(url),
       onnotice: () => {},
     });
     try {
-      await sql.unsafe(SCHEMA);
+      await sql.begin(async (tx) => {
+        await tx.unsafe(SCHEMA_LOCK);
+        await tx.unsafe(SCHEMA);
+      });
     } catch (error) {
       await sql.end({ timeout: 1 }).catch(() => {});
       throw error;
@@ -44,7 +67,13 @@ async function connect(url: string): Promise<Runner> {
   }
   const { PGlite: Embedded } = await import("@electric-sql/pglite");
   const db: PGlite = await Embedded.create(url);
-  await db.exec(SCHEMA);
+  try {
+    await db.exec(SCHEMA);
+  } catch (error) {
+    // Release the data directory so the retry can open it again.
+    await db.close().catch(() => {});
+    throw error;
+  }
   return async (text, params) =>
     (await db.query<Row>(text, params as unknown[])).rows;
 }

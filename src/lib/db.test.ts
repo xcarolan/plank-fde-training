@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { databaseIsUp, isPostgresUrl, query } from "@/lib/db";
+import { databaseIsUp, isPostgresUrl, query, sslFor } from "@/lib/db";
 
 describe("isPostgresUrl", () => {
   it.each([
@@ -10,6 +10,20 @@ describe("isPostgresUrl", () => {
     ["mysql://host/db", false],
   ])("%s → %s", (url, expected) => {
     expect(isPostgresUrl(url)).toBe(expected);
+  });
+});
+
+describe("sslFor", () => {
+  it.each([
+    ["postgres://u@db.example.com/app", "require"],
+    ["postgres://u@10.0.0.5:5432/app", "require"],
+    ["postgres://u@localhost:5432/app", false],
+    ["postgres://u@127.0.0.1/app", false],
+    ["postgres://u@[::1]/app", false],
+    ["postgres://u@db.example.com/app?sslmode=disable", undefined],
+    ["postgres://u@localhost/app?sslmode=require", undefined],
+  ])("%s → %s", (url, expected) => {
+    expect(sslFor(url)).toBe(expected);
   });
 });
 
