@@ -50,19 +50,22 @@ export function parsePolicy(slug: string, source: string): Policy {
  * paths are written out in full so the bundler can see which files are read.
  */
 export function readPolicies(): Policy[] {
-  return fs
-    .readdirSync(path.join(process.cwd(), "content", "policies"))
-    .filter((file) => file.endsWith(".md"))
-    .map((file) =>
-      parsePolicy(
-        file.slice(0, -".md".length),
-        fs.readFileSync(
-          path.join(process.cwd(), "content", "policies", file),
-          "utf8",
+  return (
+    fs
+      .readdirSync(path.join(process.cwd(), "content", "policies"))
+      // CLAUDE.md is the guide for writing policies, not a policy.
+      .filter((file) => file.endsWith(".md") && file !== "CLAUDE.md")
+      .map((file) =>
+        parsePolicy(
+          file.slice(0, -".md".length),
+          fs.readFileSync(
+            path.join(process.cwd(), "content", "policies", file),
+            "utf8",
+          ),
         ),
-      ),
-    )
-    .sort((a, b) => a.title.localeCompare(b.title));
+      )
+      .sort((a, b) => a.title.localeCompare(b.title))
+  );
 }
 
 // In production the files only change with a deploy, so read them once per
