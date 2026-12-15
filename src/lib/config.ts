@@ -13,6 +13,10 @@ export const config = {
   posthogPersonalKey: process.env.POSTHOG_PERSONAL_API_KEY || "",
   posthogProjectId: process.env.POSTHOG_PROJECT_ID || "",
   posthogApiHost: process.env.POSTHOG_API_HOST || "https://us.posthog.com",
+  // Anthropic API key for the Anthropic provider. Server-side only.
+  anthropicApiKey: process.env.ANTHROPIC_API_KEY || "",
+  // OpenAI API key for the OpenAI provider. Server-side only.
+  openaiApiKey: process.env.OPENAI_API_KEY || "",
   // True under `next dev`, where content files can change while the server runs.
   dev: process.env.NODE_ENV === "development",
 };
